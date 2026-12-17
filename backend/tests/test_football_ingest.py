@@ -84,20 +84,37 @@ def test_lineup_minutes_and_starters(db: Session) -> None:
             )
         )
     }
-    assert (rows["H1"].started, rows["H1"].minutes) == (True, 93)
+    assert (rows["H1"].started, rows["H1"].minutes) == (True, 90)
     assert (rows["H11"].started, rows["H11"].minutes) == (True, 60)
     assert (rows["H12"].started, rows["H12"].minutes, rows["H12"].position) == (
         False,
-        33,
+        30,
         "Left Wing",
     )
     assert (rows["A12"].started, rows["A12"].minutes) == (False, None)  # unused substitute
 
 
 def test_minutes_played_rules() -> None:
-    assert minutes_played([("00:00", None)], 95 * 60) == 95
-    assert minutes_played([("00:00", "45:00"), ("70:00", "80:00")], 90 * 60) == 55
-    assert minutes_played([], 90 * 60) is None
+    # A full match is 90 minutes whatever the stoppage time; 120 with extra time.
+    assert minutes_played([("00:00", 1, None, None)], last_period=2) == 90
+    assert minutes_played([("00:00", 1, None, None)], last_period=4) == 120
+    # Position change at 30:00, then off at 80:00: 80 minutes.
+    assert minutes_played([("00:00", 1, "30:00", 1), ("30:00", 1, "80:00", 2)], 2) == 80
+    # Off in first-half stoppage (51:00, period 1) counts as 45; the second half restarts at
+    # 45:00, so a sub coming on then plays 45, not 39.
+    assert minutes_played([("00:00", 1, "51:00", 1)], 2) == 45
+    assert minutes_played([("45:00", 2, None, None)], 2) == 45
+    # On in second-half stoppage: still an appearance, credited 1 minute.
+    assert minutes_played([("93:00", 2, None, None)], 2) == 1
+    # On at 100:00 in extra time, to the end: 20.
+    assert minutes_played([("100:00", 3, None, None)], 4) == 20
+    # No period given: worked out from the clock.
+    assert minutes_played([("60:00", None, None, None)], 2) == 30
+    # Real case (Messi, 2022 final): a shoot-out "off" and "on" stamped with first-half
+    # times must not add a second spell on top of the first: still 120.
+    messi = [("00:00", 1, "115:32", 4), ("115:32", 4, "28:11", 1), ("28:19", 1, None, None)]
+    assert minutes_played(messi, last_period=4) == 120
+    assert minutes_played([], 2) is None
 
 
 def test_shootout_goals_are_not_part_of_the_score(db: Session) -> None:

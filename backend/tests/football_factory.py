@@ -9,7 +9,10 @@ Home FC 2-1 Away FC, worked out by hand:
   70:00  A4 own goal                               2-1
   80:00  H12 shot off target (xG 0.05)
   93:10  full time
-Passes: home 2 (1 complete), away 2 (both complete). Minutes: starters 93, H11 60, H12 33.
+Passes: home 2 (1 complete), away 2 (both complete).
+Minutes (scheduled clock, stoppage not counted): starters 90, H11 60, H12 30.
+Also: H4 wins a tackle, H10 completes a dribble, A5 intercepts, A4 is booked.
+H9's full name is "H9" but he is known as "Nine" (nickname), from "Homeland".
 """
 
 import copy
@@ -78,6 +81,8 @@ def lineups() -> list[dict[str, Any]]:
         }
 
     home = [starter("H", n, "60:00" if n == 11 else None) for n in range(1, 12)]
+    # H9's full name is "H9"; he is known as "Nine" (like "Lionel Messi" for his full name).
+    home[8].update(player_nickname="Nine", country={"id": 1, "name": "Homeland"})
     home.append(
         {
             "player_id": 112,
@@ -95,6 +100,7 @@ def lineups() -> list[dict[str, Any]]:
         }
     )
     away = [starter("A", n) for n in range(1, 12)]
+    away[3]["cards"] = [{"time": "70:30", "card_type": "Yellow Card", "period": 2}]  # A4
     away.append(
         {"player_id": 212, "player_name": "A12", "jersey_number": 12, "positions": []}
     )  # unused
@@ -105,7 +111,8 @@ def lineups() -> list[dict[str, Any]]:
 
 
 class _Events:
-    def __init__(self) -> None:
+    def __init__(self, match_id: int) -> None:
+        self.match_id = match_id
         self.rows: list[dict[str, Any]] = []
         self.possession = 1
 
@@ -122,7 +129,7 @@ class _Events:
     ) -> None:
         idx = len(self.rows) + 1
         row: dict[str, Any] = {
-            "id": f"00000000-0000-0000-0000-{idx:012d}",
+            "id": f"{self.match_id:08d}-0000-0000-0000-{idx:012d}",  # unique per match
             "index": idx,
             "period": period,
             "timestamp": "00:00:00.000",
@@ -152,8 +159,8 @@ def _shot(xg: float, outcome: str, **extra: Any) -> dict[str, Any]:
     }
 
 
-def events(shootout: bool = False) -> list[dict[str, Any]]:
-    e = _Events()
+def events(shootout: bool = False, match_id: int = 5001) -> list[dict[str, Any]]:
+    e = _Events(match_id)
     e.add("Starting XI", HOME, 1, 0)
     e.add("Starting XI", AWAY, 1, 0)
     e.add("Half Start", HOME, 1, 0)
@@ -264,6 +271,16 @@ def events(shootout: bool = False) -> list[dict[str, Any]]:
         location=[40.0, 40.0],
         duel={"type": {"id": 11, "name": "Tackle"}, "outcome": {"id": 4, "name": "Won"}},
     )
+    e.add(
+        "Dribble",
+        HOME,
+        1,
+        33,
+        player=_player("H", 10),
+        location=[70.0, 30.0],
+        dribble={"outcome": {"id": 8, "name": "Complete"}},
+    )
+    e.add("Interception", AWAY, 1, 34, player=_player("A", 5), location=[30.0, 50.0])
     e.add("Half End", HOME, 1, 46)
     e.add("Half Start", HOME, 2, 45)
     e.possession += 1

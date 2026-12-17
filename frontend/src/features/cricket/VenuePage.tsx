@@ -10,6 +10,7 @@ import { SourceBadge } from '../../components/SourceBadge'
 import { formatNumber } from '../../lib/format'
 import { FORMAT_OPTIONS } from '../../lib/options'
 import { TopPlayers } from './TopPlayers'
+import { shortFormatLabel } from '../../lib/options'
 
 function TotalLink({ total: t }: { total: InningsTotal | null }) {
   if (!t) return <span className="text-slate-400">–</span>
@@ -29,7 +30,7 @@ function pct(part: number, whole: number): string {
 }
 
 const cols: Column<VenueRecord>[] = [
-  { key: 'f', header: 'Format', render: (r) => <span className="font-medium">{r.match_type}</span> },
+  { key: 'f', header: 'Format', render: (r) => <span className="font-medium">{shortFormatLabel(r.match_type)}</span> },
   { key: 'm', header: 'Matches', align: 'right', render: (r) => r.matches },
   {
     key: 'avg',

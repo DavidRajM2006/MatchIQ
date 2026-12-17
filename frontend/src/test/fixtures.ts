@@ -163,6 +163,8 @@ export function playerProfile(id: number, name: string, overrides: Partial<typeo
   return {
     id,
     name,
+    unique_name: null,
+    also_known_as: [],
     gender: 'male',
     matches: 10,
     first_match: '2025-01-01',
@@ -170,6 +172,7 @@ export function playerProfile(id: number, name: string, overrides: Partial<typeo
     teams: [{ team: alpha, matches: 10 }],
     batting: [{ ...battingT20, ...overrides }],
     bowling: [],
+    fielding: [{ match_type: 'T20', matches: 10, catches: 4, stumpings: 0, run_outs: 1 }],
     source,
   }
 }

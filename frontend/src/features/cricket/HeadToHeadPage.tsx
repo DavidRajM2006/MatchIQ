@@ -3,7 +3,7 @@ import { useHeadToHead, useMatches, useTeams } from '../../api/hooks'
 import { EmptyState, ErrorState, Loading } from '../../components/Feedback'
 import { Pagination } from '../../components/Pagination'
 import { Select } from '../../components/Select'
-import { formatDateRange } from '../../lib/format'
+import { formatDateRange, matchFormat } from '../../lib/format'
 import { FORMAT_OPTIONS, GENDER_OPTIONS } from '../../lib/options'
 
 const PAGE_SIZE = 10
@@ -103,7 +103,7 @@ export function HeadToHeadPage() {
                       <Link to={`/cricket/matches/${m.id}`} className="flex flex-wrap justify-between gap-2 px-4 py-3 hover:bg-slate-50">
                         <span className="text-sm text-emerald-700">{m.outcome.summary}</span>
                         <span className="text-xs text-slate-500">
-                          {formatDateRange(m.start_date, m.end_date)} · {m.match_type}
+                          {formatDateRange(m.start_date, m.end_date)} · {matchFormat(m)}
                           {m.event_name ? ` · ${m.event_name}` : ''}
                         </span>
                       </Link>

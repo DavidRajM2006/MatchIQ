@@ -351,6 +351,53 @@ def match_shots(db: Session, match_id: int) -> MatchShots:
     return MatchShots(match_id=m.id, shots=shots, source=_source(db, m.data_source_id))
 
 
+def player_shots(
+    db: Session, player_id: int, season_id: int | None, competition_id: int | None
+) -> list[ShotEntry]:
+    if db.get(Person, player_id) is None:
+        raise NotFoundError(f"Football player {player_id} not found")
+    stmt = (
+        select(E, S, M)
+        .join(S, and_(S.match_id == E.match_id, S.idx == E.idx))
+        .join(M, M.id == E.match_id)
+        .join(FootballSeason, FootballSeason.id == M.season_id)
+        .where(E.person_id == player_id, E.period != SHOOTOUT, E.x.is_not(None))
+        .order_by(M.match_date, E.idx)
+    )
+    if season_id is not None:
+        stmt = stmt.where(M.season_id == season_id)
+    if competition_id is not None:
+        stmt = stmt.where(FootballSeason.competition_id == competition_id)
+    rows = db.execute(stmt).all()
+    team_ids = {e.team_id for e, _, _ in rows}
+    teams = (
+        {t.id: t.name for t in db.scalars(select(Team).where(Team.id.in_(team_ids)))}
+        if team_ids
+        else {}
+    )
+    person = db.get(Person, player_id)
+    return [
+        ShotEntry(
+            period=e.period,
+            minute=e.minute,
+            second=e.second,
+            team=TeamRef(id=e.team_id, name=teams[e.team_id]),
+            player=PlayerRef(id=player_id, name=person.name) if person else None,
+            x=e.x,
+            y=e.y,
+            end_x=e.end_x,
+            end_y=e.end_y,
+            xg=round(s.xg, 3),
+            outcome=s.outcome,
+            is_goal=s.outcome == "Goal",
+            on_target=s.outcome in ON_TARGET,
+            body_part=s.body_part,
+            shot_type=s.shot_type,
+        )
+        for e, s, _m in rows
+    ]
+
+
 def list_teams(db: Session, gender: str | None, q: str | None) -> list[Team]:
     stmt = select(Team).where(Team.sport == "football").order_by(Team.name)
     if gender:

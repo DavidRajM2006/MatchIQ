@@ -17,6 +17,10 @@ Definitions (standard cricket conventions; super-over innings are excluded):
 - Economy = runs per over, using each match's own balls-per-over.
 - Bowling average = runs / wickets; bowling strike rate = balls / wicket.
 - Best bowling = most wickets, then fewest runs. 5w = five or more wickets in an innings.
+- Formats: Test, ODI, T20I (T20 internationals) and T20 = ALL T20 matches, internationals
+  and leagues together (as on most cricket sites). So T20I figures are also inside T20.
+- Fielding: catches (caught; a caught-and-bowled is the bowler's catch), stumpings, and
+  run-outs credited to every fielder named. Substitute fielders are not credited.
 """
 
 from collections import defaultdict
@@ -38,9 +42,11 @@ from app.cricket.models import (
     CricketMatch,
     CricketMatchPlayer,
     CricketWicket,
+    CricketWicketFielder,
 )
 
 D, W, Inn, M = CricketDelivery, CricketWicket, CricketInnings, CricketMatch
+WF = CricketWicketFielder
 
 
 @dataclass(frozen=True)
@@ -52,10 +58,28 @@ class StatsFilters:
     venue_id: int | None = None
 
 
+FORMATS = ("Test", "ODI", "T20I", "T20")
+
+
+def format_expr() -> Any:
+    """A match's format: T20 internationals become "T20I"; everything else keeps its type."""
+    return case(
+        (and_(M.match_type == "T20", M.team_type == "international"), "T20I"),
+        else_=M.match_type,
+    )
+
+
+def format_condition(fmt: str) -> Any:
+    """Filter for a format. "T20" means every T20 match, internationals included."""
+    if fmt == "T20I":
+        return and_(M.match_type == "T20", M.team_type == "international")
+    return M.match_type == fmt
+
+
 def _match_conditions(f: StatsFilters) -> list[Any]:
     conds: list[Any] = [Inn.is_super_over.is_(False)]
     if f.match_type:
-        conds.append(M.match_type == f.match_type)
+        conds.append(format_condition(f.match_type))
     if f.gender:
         conds.append(M.gender == f.gender)
     if f.season:
@@ -139,7 +163,7 @@ def batting_innings_query(
             B.match_id,
             B.innings_id,
             M.start_date.label("date"),
-            M.match_type.label("match_type"),
+            format_expr().label("match_type"),
             Inn.batting_team_id.label("team_id"),
             _opponent_id().label("opponent_id"),
             B.runs,
@@ -327,7 +351,7 @@ def bowling_innings_query(
             B.match_id,
             B.innings_id,
             M.start_date.label("date"),
-            M.match_type.label("match_type"),
+            format_expr().label("match_type"),
             M.balls_per_over.label("balls_per_over"),
             Inn.batting_team_id.label("opponent_id"),
             B.balls,
@@ -463,11 +487,12 @@ def player_bowling_innings(db: Session, player_id: int, f: StatsFilters) -> list
 
 
 def matches_by_format(db: Session, player_id: int, f: StatsFilters) -> dict[str, int]:
+    fmt = format_expr()
     stmt = (
-        select(M.match_type, func.count(distinct(M.id)))
+        select(fmt, func.count(distinct(M.id)))
         .join(CricketMatchPlayer, CricketMatchPlayer.match_id == M.id)
         .where(CricketMatchPlayer.person_id == player_id)
-        .group_by(M.match_type)
+        .group_by(fmt)
     )
     if f.gender:
         stmt = stmt.where(M.gender == f.gender)
@@ -475,14 +500,93 @@ def matches_by_format(db: Session, player_id: int, f: StatsFilters) -> dict[str,
         stmt = stmt.where(M.season == f.season)
     if f.team_id is not None:
         stmt = stmt.where(CricketMatchPlayer.team_id == f.team_id)
-    return {mt: n for mt, n in db.execute(stmt)}
+    counts = {mt: n for mt, n in db.execute(stmt)}
+    if "T20I" in counts:  # "T20" = all T20 matches, internationals included
+        counts["T20"] = counts.get("T20", 0) + counts["T20I"]
+    return counts
 
 
-def group_by_format[T: (BattingInnings, BowlingInnings)](rows: Iterable[T]) -> dict[str, list[T]]:
+def group_by_format[T: (BattingInnings, BowlingInnings, FieldingMatch)](
+    rows: Iterable[T],
+) -> dict[str, list[T]]:
+    """Rows per format; T20I rows are counted in "T20" (all T20s) as well."""
     out: dict[str, list[T]] = defaultdict(list)
     for r in rows:
         out[r.match_type].append(r)
+        if r.match_type == "T20I":
+            out["T20"].append(r)
     return out
+
+
+# --------------------------------------------------------------------------- fielding
+
+
+@dataclass(frozen=True)
+class FieldingMatch:
+    match_id: int
+    match_type: str
+    catches: int
+    stumpings: int
+    run_outs: int
+
+
+def player_fielding(db: Session, player_id: int, f: StatsFilters) -> list[FieldingMatch]:
+    """Catches, stumpings and run-outs per match in which the player took any."""
+    fielder_rows = (
+        select(
+            Inn.match_id.label("match_id"),
+            W.kind.label("kind"),
+        )
+        .select_from(WF)
+        .join(W, W.id == WF.wicket_id)
+        .join(D, D.id == W.delivery_id)
+        .join(Inn, Inn.id == D.innings_id)
+        .where(WF.person_id == player_id, WF.is_substitute.is_(False))
+    )
+    caught_and_bowled = (
+        select(Inn.match_id.label("match_id"), W.kind.label("kind"))
+        .select_from(W)
+        .join(D, D.id == W.delivery_id)
+        .join(Inn, Inn.id == D.innings_id)
+        .where(D.bowler_id == player_id, W.kind == "caught and bowled")
+    )
+    # UNION ALL: two catches in one match are two rows, not one.
+    events = fielder_rows.union_all(caught_and_bowled).subquery()
+    fmt = format_expr()
+    stmt = (
+        select(
+            events.c.match_id,
+            fmt.label("match_type"),
+            func.sum(case((events.c.kind.in_(("caught", "caught and bowled")), 1), else_=0)),
+            func.sum(case((events.c.kind == "stumped", 1), else_=0)),
+            func.sum(case((events.c.kind == "run out", 1), else_=0)),
+        )
+        .join(M, M.id == events.c.match_id)
+        .group_by(events.c.match_id, fmt)
+    )
+    if f.match_type:
+        stmt = stmt.where(format_condition(f.match_type))
+    if f.gender:
+        stmt = stmt.where(M.gender == f.gender)
+    if f.season:
+        stmt = stmt.where(M.season == f.season)
+    if f.venue_id is not None:
+        stmt = stmt.where(M.venue_id == f.venue_id)
+    if f.team_id is not None:
+        stmt = stmt.where(
+            M.id.in_(
+                select(CricketMatchPlayer.match_id).where(
+                    CricketMatchPlayer.person_id == player_id,
+                    CricketMatchPlayer.team_id == f.team_id,
+                )
+            )
+        )
+    return [
+        FieldingMatch(
+            match_id=m, match_type=mt, catches=int(c), stumpings=int(st), run_outs=int(ro)
+        )
+        for m, mt, c, st, ro in db.execute(stmt)
+    ]
 
 
 # --------------------------------------------------------------------------- leaderboards

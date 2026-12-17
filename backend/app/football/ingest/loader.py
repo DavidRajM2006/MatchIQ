@@ -7,6 +7,7 @@ than stored, so every figure MatchIQ shows is consistent with the result.
 """
 
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -20,10 +21,12 @@ from app.football.models import (
     FootballLineupPlayer,
     FootballMatch,
     FootballPass,
+    FootballPlayerMatch,
     FootballSeason,
     FootballShot,
 )
-from app.shared.models import DataKind, DataSource, Person, Team, Venue
+from app.football.player_stats import PlayerLine, player_match_lines
+from app.shared.models import DataKind, DataSource, Person, PersonAlias, Team, Venue
 
 SOURCE_SLUG = "statsbomb"
 SHOOTOUT = 5
@@ -58,6 +61,7 @@ class Resolver:
     db: Session
     source: DataSource
     _people: dict[int, int] = field(default_factory=dict)
+    _aliased: set[int] = field(default_factory=set)  # people whose full name is stored
     _teams: dict[tuple[str, str], int] = field(default_factory=dict)
     _venues: dict[int, int] = field(default_factory=dict)
     _seasons: dict[tuple[int, int], int] = field(default_factory=dict)
@@ -99,19 +103,43 @@ class Resolver:
         self._seasons[key] = season.id
         return season.id
 
-    def person(self, external_id: int, name: str) -> int:
-        if external_id not in self._people:
-            row = self.db.scalars(
-                select(Person).where(
-                    Person.data_source_id == self.source.id, Person.external_id == str(external_id)
+    def person(
+        self,
+        external_id: int,
+        name: str,
+        full_name: str | None = None,
+        country: str | None = None,
+    ) -> int:
+        """Find or create a player. Lineups pass the known name, full name and country, and
+        update them; events (which only carry the full name) never overwrite them."""
+        cached = self._people.get(external_id)
+        if cached is not None and full_name is None and country is None:
+            return cached
+        row = self.db.scalars(
+            select(Person).where(
+                Person.data_source_id == self.source.id, Person.external_id == str(external_id)
+            )
+        ).one_or_none()
+        if row is None:
+            row = Person(data_source_id=self.source.id, external_id=str(external_id), name=name)
+            self.db.add(row)
+        if full_name is not None or country is not None:  # authoritative (from a lineup)
+            row.name = name
+            row.full_name = full_name if full_name and full_name != name else None
+            row.country = country or row.country
+        self.db.flush()
+        if row.full_name and row.id not in self._aliased:
+            exists = self.db.scalars(
+                select(PersonAlias).where(
+                    PersonAlias.person_id == row.id, PersonAlias.alias == row.full_name
                 )
             ).one_or_none()
-            if row is None:
-                row = Person(data_source_id=self.source.id, external_id=str(external_id), name=name)
-                self.db.add(row)
+            if exists is None:
+                self.db.add(PersonAlias(person_id=row.id, alias=row.full_name))
                 self.db.flush()
-            self._people[external_id] = row.id
-        return self._people[external_id]
+            self._aliased.add(row.id)
+        self._people[external_id] = row.id
+        return row.id
 
     def team(self, name: str, gender: str) -> int:
         key = (name, gender)
@@ -178,17 +206,55 @@ def _clock(mmss: str) -> int:
     return int(minutes) * 60 + int(seconds)
 
 
-def minutes_played(
-    player_spells: list[tuple[str | None, str | None]], match_end: int
-) -> int | None:
-    """Sum of position spells on the match clock (a spell with no end lasts to full time)."""
-    if not player_spells:
+# Scheduled clock (seconds) at which each period starts and ends.
+PERIOD_CLOCK = {
+    1: (0, 45 * 60),
+    2: (45 * 60, 90 * 60),
+    3: (90 * 60, 105 * 60),
+    4: (105 * 60, 120 * 60),
+}
+
+Spell = tuple[str | None, int | None, str | None, int | None]  # from, from_period, to, to_period
+
+
+def _period_of(clock: int) -> int:
+    """Fallback when the source gives no period: the scheduled period containing the time."""
+    for period, (_, end) in PERIOD_CLOCK.items():
+        if clock < end:
+            return period
+    return 4
+
+
+def _nominal(clock: int, period: int | None) -> int:
+    """Position on the scheduled 90/120-minute clock: stoppage time counts as the end of its
+    period. StatsBomb's clock restarts at 45:00 for the second half even after first-half
+    stoppage, so raw clock differences would count stoppage time twice."""
+    start, end = PERIOD_CLOCK.get(period or _period_of(clock), PERIOD_CLOCK[4])
+    return min(max(clock, start), end)
+
+
+def minutes_played(spells: Sequence[Spell], last_period: int) -> int | None:
+    """Minutes on the pitch, the way official statistics count them: a full match is 90
+    (120 with extra time), whatever the stoppage time. A spell with no end lasts to the
+    final whistle. Anyone who came on gets at least 1 minute; null = did not play."""
+    if not spells:
         return None
-    total = 0
-    for start, end in player_spells:
-        begin = _clock(start) if start else 0
-        total += max(0, (_clock(end) if end else match_end) - begin)
-    return round(total / 60)
+    full_time = PERIOD_CLOCK[min(max(last_period, 2), 4)][1]
+    intervals = []
+    for start, start_period, end, end_period in spells:
+        begin = _nominal(_clock(start) if start else 0, start_period)
+        finish = _nominal(_clock(end), end_period) if end else full_time
+        if finish > begin:
+            intervals.append((begin, min(finish, full_time)))
+    # Count the union of the intervals, so overlapping spells are never counted twice
+    # (StatsBomb sometimes stamps shoot-out substitutions with first-half clock times).
+    total, reached = 0, 0
+    for begin, finish in sorted(intervals):
+        begin = max(begin, reached)
+        if finish > begin:
+            total += finish - begin
+            reached = finish
+    return max(1, round(total / 60))
 
 
 # --------------------------------------------------------------------------- loading
@@ -220,6 +286,8 @@ def load_match(
     match: Match,
     lineups: list[TeamLineup],
     events: list[Event],
+    *,
+    force: bool = False,
 ) -> Result:
     existing = db.scalars(
         select(FootballMatch).where(
@@ -227,7 +295,7 @@ def load_match(
             FootballMatch.external_id == str(match.match_id),
         )
     ).one_or_none()
-    if existing is not None and existing.source_updated == match.last_updated:
+    if existing is not None and existing.source_updated == match.last_updated and not force:
         return "unchanged"
     check_score(match, events)  # raises before anything is written
 
@@ -268,20 +336,25 @@ def load_match(
     db.flush()
 
     regular = [e for e in events if e.period != SHOOTOUT]
-    match_end = max((e.minute * 60 + e.second for e in regular), default=90 * 60)
+    last_period = max((e.period for e in regular), default=2)
     lineup_rows = []
     for lineup in lineups:
         for p in lineup.lineup:
-            spells = [(s.from_, s.to) for s in p.positions]
+            spells = [(s.from_, s.from_period, s.to, s.to_period) for s in p.positions]
             lineup_rows.append(
                 {
                     "match_id": fm.id,
-                    "person_id": r.person(p.player_id, p.player_name),
+                    "person_id": r.person(
+                        p.player_id,
+                        p.display_name,
+                        full_name=p.player_name,
+                        country=p.country.name if p.country else None,
+                    ),
                     "team_id": team_ids[lineup.team_name],
                     "jersey_number": p.jersey_number,
                     "started": bool(p.positions) and p.positions[0].start_reason == "Starting XI",
                     "position": p.positions[0].position if p.positions else None,
-                    "minutes": minutes_played(spells, match_end),
+                    "minutes": minutes_played(spells, last_period),
                 }
             )
     if lineup_rows:
@@ -361,4 +434,22 @@ def load_match(
         db.execute(insert(FootballShot), shot_rows)
     if pass_rows:
         db.execute(insert(FootballPass), pass_rows)
+
+    lines = player_match_lines(lineups, events)
+    player_rows = []
+    for lineup in lineups:
+        for p in lineup.lineup:
+            spells = [(s.from_, s.from_period, s.to, s.to_period) for s in p.positions]
+            player_rows.append(
+                {
+                    "match_id": fm.id,
+                    "person_id": r.person(p.player_id, p.display_name),
+                    "team_id": team_ids[lineup.team_name],
+                    "started": bool(p.positions) and p.positions[0].start_reason == "Starting XI",
+                    "minutes": minutes_played(spells, last_period),
+                    **lines.get(p.player_id, PlayerLine()).as_dict(),
+                }
+            )
+    if player_rows:
+        db.execute(insert(FootballPlayerMatch), player_rows)
     return result

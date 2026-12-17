@@ -7,7 +7,7 @@ import { DataTable } from '../../components/DataTable'
 import { EmptyState, ErrorState, Loading } from '../../components/Feedback'
 import { SourceBadge } from '../../components/SourceBadge'
 import { formatDate, GENDER_LABEL } from '../../lib/format'
-import { BattingCareerTable, BowlingCareerTable } from './CareerTables'
+import { BattingCareerTable, BowlingCareerTable, FieldingCareerTable } from './CareerTables'
 import { FormChart } from './charts/FormChart'
 
 export function PlayerPage() {
@@ -56,6 +56,17 @@ function PlayerView({ id }: { id: number }) {
           <EmptyState>Did not bowl in any recorded match.</EmptyState>
         )}
       </section>
+
+      {p.fielding.length > 0 && (
+        <section className="space-y-2" aria-labelledby="fielding-h">
+          <h2 id="fielding-h" className="text-lg font-semibold">
+            Fielding
+          </h2>
+          <div className="rounded-lg border border-slate-200 bg-white">
+            <FieldingCareerTable rows={p.fielding} />
+          </div>
+        </section>
+      )}
 
       {innings.isPending ? (
         <Loading label="Loading recent innings…" />
@@ -109,6 +120,16 @@ function PlayerHeader({ player: p }: { player: PlayerProfile }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{p.name}</h1>
+          {(p.also_known_as.length > 0 || p.unique_name) && (
+            <p className="mt-0.5 text-sm text-slate-600">
+              {p.also_known_as.length > 0 && <>Also known as {p.also_known_as.join(', ')}</>}
+              {p.unique_name && (
+                <span className="text-slate-500">
+                  {p.also_known_as.length > 0 ? ' · ' : ''}Listed as “{p.unique_name}” to tell apart from others with the same name
+                </span>
+              )}
+            </p>
+          )}
           <p className="mt-1 text-sm text-slate-600">
             {p.gender ? `${GENDER_LABEL[p.gender] ?? p.gender} cricket · ` : ''}
             {p.matches} {p.matches === 1 ? 'match' : 'matches'}
@@ -137,7 +158,10 @@ function PlayerHeader({ player: p }: { player: PlayerProfile }) {
         </ul>
       )}
       <p className="mt-4 text-xs text-slate-500">
-        Figures cover only matches imported into MatchIQ, so they can differ from official career records.
+        Figures cover the matches in Cricsheet's archive that MatchIQ has imported: international
+        matches from about 2002 onwards and the IPL. A few matches are missing from the archive, and
+        earlier careers are only partly covered, so totals can be slightly below official records.
+        “All T20s” includes T20 internationals and league matches together.
       </p>
     </div>
   )

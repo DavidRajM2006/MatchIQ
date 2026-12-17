@@ -11,7 +11,12 @@ import { TeamPage } from './features/cricket/TeamPage'
 import { TeamsPage, VenuesPage } from './features/cricket/TeamsPage'
 import { VenuePage } from './features/cricket/VenuePage'
 import { FootballLayout } from './features/football/FootballLayout'
+import { FootballComparePage } from './features/football/FootballComparePage'
+import { FootballLeadersPage } from './features/football/FootballLeadersPage'
 import { FootballMatchListPage } from './features/football/FootballMatchListPage'
+import { FootballTeamPage } from './features/football/FootballTeamPage'
+import { SeasonPage } from './features/football/SeasonPage'
+import { TournamentsPage } from './features/football/TournamentsPage'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { SourcesPage } from './pages/SourcesPage'
 
@@ -55,6 +60,15 @@ export const routes: RouteObject[] = [
           {
             path: 'matches/:matchId',
             lazy: () => import('./features/football/FootballMatchPage').then((m) => ({ Component: m.FootballMatchPage })),
+          },
+          { path: 'tournaments', element: <TournamentsPage /> },
+          { path: 'seasons/:seasonId', element: <SeasonPage /> },
+          { path: 'leaders', element: <FootballLeadersPage /> },
+          { path: 'compare', element: <FootballComparePage /> },
+          { path: 'teams/:teamId', element: <FootballTeamPage /> },
+          {
+            path: 'players/:playerId',
+            lazy: () => import('./features/football/FootballPlayerPage').then((m) => ({ Component: m.FootballPlayerPage })),
           },
         ],
       },

@@ -1,4 +1,4 @@
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { useFootballMatch, useFootballShots } from '../../api/footballHooks'
 import type { FootballLineup, GoalEntry, TeamMatchStats } from '../../api/types'
 import { ErrorState, Loading } from '../../components/Feedback'
@@ -23,13 +23,17 @@ export function FootballMatchPage() {
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
           <span>
-            {m.competition.name} {m.season.name}
+            <Link to={`/football/seasons/${m.season.id}`} className="hover:underline">
+              {m.competition.name} {m.season.name}
+            </Link>
             {m.stage ? ` · ${m.stage}` : ''}
           </span>
           <SourceBadge kind={m.source.kind} />
         </div>
         <h1 className="text-2xl font-bold tracking-tight">
-          {m.home_team.name} <span className="tabular-nums">{m.home_score}–{m.away_score}</span> {m.away_team.name}
+          <Link to={`/football/teams/${m.home_team.id}`} className="hover:underline">{m.home_team.name}</Link>{' '}
+          <span className="tabular-nums">{m.home_score}–{m.away_score}</span>{' '}
+          <Link to={`/football/teams/${m.away_team.id}`} className="hover:underline">{m.away_team.name}</Link>
         </h1>
         {m.home_penalties !== null && <p className="text-emerald-700">{m.summary}</p>}
         <p className="text-sm text-slate-500">
@@ -124,7 +128,10 @@ function Lineup({ lineup }: { lineup: FootballLineup }) {
   const row = (p: FootballLineup['players'][number]) => (
     <li key={p.player.id} className="flex justify-between gap-2 py-1">
       <span>
-        <span className="inline-block w-7 text-right tabular-nums text-slate-500">{p.jersey_number ?? ''}</span> {p.player.name}
+        <span className="inline-block w-7 text-right tabular-nums text-slate-500">{p.jersey_number ?? ''}</span>{' '}
+        <Link to={`/football/players/${p.player.id}`} className="text-emerald-700 hover:underline">
+          {p.player.name}
+        </Link>
         {p.position && <span className="text-xs text-slate-500"> · {p.position}</span>}
       </span>
       <span className="text-xs tabular-nums text-slate-500">{p.minutes === null ? 'unused' : `${p.minutes}′`}</span>

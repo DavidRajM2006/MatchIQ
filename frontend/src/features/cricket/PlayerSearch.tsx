@@ -86,8 +86,18 @@ export function PlayerSearch({ label, onSelect, placeholder = 'Search players…
                 i === active ? 'bg-emerald-50' : ''
               }`}
             >
-              <span>{p.name}</span>
-              <span className="text-xs text-slate-500">{p.matches} matches</span>
+              <span className="min-w-0">
+                <span className="block truncate">
+                  {p.name}
+                  {p.unique_name && <span className="text-slate-500"> ({p.unique_name})</span>}
+                </span>
+                {(p.team || p.also_known_as.length > 0) && (
+                  <span className="block truncate text-xs text-slate-500">
+                    {[p.team, p.also_known_as.length ? `aka ${p.also_known_as[0]}` : null].filter(Boolean).join(' · ')}
+                  </span>
+                )}
+              </span>
+              <span className="shrink-0 text-xs text-slate-500">{p.matches} matches</span>
             </li>
           ))}
         </ul>

@@ -6,7 +6,7 @@ import type { MatchDetail } from '../../api/types'
 import { Attribution } from '../../components/Attribution'
 import { ErrorState, Loading } from '../../components/Feedback'
 import { SourceBadge } from '../../components/SourceBadge'
-import { formatDateRange, GENDER_LABEL, inningsTitle } from '../../lib/format'
+import { formatDateRange, GENDER_LABEL, inningsTitle, matchFormat } from '../../lib/format'
 import { ManhattanCharts, WormChart } from './charts/MatchCharts'
 import { ProjectionChart, WinProbabilityChart } from './charts/PredictionCharts'
 import { InningsCard } from './InningsCard'
@@ -159,7 +159,7 @@ function MatchHeader({ match: m }: { match: MatchDetail }) {
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         <Fact label="Date">{formatDateRange(m.start_date, m.end_date)}</Fact>
         <Fact label="Format">
-          {m.match_type} · {GENDER_LABEL[m.gender] ?? m.gender}
+          {matchFormat(m)} · {GENDER_LABEL[m.gender] ?? m.gender}
           {m.scheduled_overs ? ` · ${m.scheduled_overs} overs` : ''}
         </Fact>
         <Fact label="Venue">

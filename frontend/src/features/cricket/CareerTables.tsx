@@ -1,9 +1,10 @@
-import type { BattingCareer, BowlingCareer } from '../../api/types'
+import type { FieldingCareer, BattingCareer, BowlingCareer } from '../../api/types'
 import { type Column, DataTable } from '../../components/DataTable'
 import { formatNumber } from '../../lib/format'
+import { shortFormatLabel } from '../../lib/options'
 
 const battingColumns: Column<BattingCareer>[] = [
-  { key: 'f', header: 'Format', render: (r) => <span className="font-medium">{r.match_type}</span> },
+  { key: 'f', header: 'Format', render: (r) => <span className="font-medium">{shortFormatLabel(r.match_type)}</span> },
   { key: 'm', header: 'M', align: 'right', hint: 'Matches', render: (r) => r.matches },
   { key: 'i', header: 'Inns', align: 'right', hint: 'Innings batted', render: (r) => r.innings },
   { key: 'no', header: 'NO', align: 'right', hint: 'Not outs', render: (r) => r.not_outs },
@@ -20,7 +21,7 @@ const battingColumns: Column<BattingCareer>[] = [
 ]
 
 const bowlingColumns: Column<BowlingCareer>[] = [
-  { key: 'f', header: 'Format', render: (r) => <span className="font-medium">{r.match_type}</span> },
+  { key: 'f', header: 'Format', render: (r) => <span className="font-medium">{shortFormatLabel(r.match_type)}</span> },
   { key: 'm', header: 'M', align: 'right', hint: 'Matches', render: (r) => r.matches },
   { key: 'i', header: 'Inns', align: 'right', hint: 'Innings bowled in', render: (r) => r.innings },
   {
@@ -47,4 +48,16 @@ export function BattingCareerTable({ rows }: { rows: BattingCareer[] }) {
 
 export function BowlingCareerTable({ rows }: { rows: BowlingCareer[] }) {
   return <DataTable caption="Bowling career by format" columns={bowlingColumns} rows={rows} rowKey={(r) => r.match_type} />
+}
+
+const fieldingColumns: Column<FieldingCareer>[] = [
+  { key: 'f', header: 'Format', render: (r) => <span className="font-medium">{shortFormatLabel(r.match_type)}</span> },
+  { key: 'm', header: 'Mat', align: 'right', hint: 'Matches', render: (r) => r.matches },
+  { key: 'ct', header: 'Ct', align: 'right', hint: 'Catches (a caught-and-bowled counts as the bowler\'s catch)', render: (r) => r.catches },
+  { key: 'st', header: 'St', align: 'right', hint: 'Stumpings', render: (r) => r.stumpings },
+  { key: 'ro', header: 'RO', align: 'right', hint: 'Run-outs (every fielder involved is credited)', render: (r) => r.run_outs },
+]
+
+export function FieldingCareerTable({ rows }: { rows: FieldingCareer[] }) {
+  return <DataTable caption="Fielding career by format" columns={fieldingColumns} rows={rows} rowKey={(r) => r.match_type} />
 }

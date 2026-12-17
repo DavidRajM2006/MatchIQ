@@ -540,6 +540,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/football/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Players
+         * @description Search by known name ("Messi") or full name, most appearances first.
+         */
+        get: operations["search_players_api_v1_football_players_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/players/{player_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Player
+         * @description Totals, per-90 rates, a row per competition season, and recent matches.
+         */
+        get: operations["get_player_api_v1_football_players__player_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/players/{player_id}/shots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Player Shots
+         * @description Every shot the player took (penalty shoot-outs excluded), for a shot map.
+         */
+        get: operations["get_player_shots_api_v1_football_players__player_id__shots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/leaders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Leaders
+         * @description Player leaderboards. Per-90 sorts default to a 270-minute minimum.
+         */
+        get: operations["get_leaders_api_v1_football_leaders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Team
+         * @description Record per competition season (with xG for and against), matches and top players.
+         */
+        get: operations["get_team_api_v1_football_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/seasons/{season_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Season
+         * @description A tournament: group tables, knockout rounds and leading players.
+         */
+        get: operations["get_season_api_v1_football_seasons__season_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -883,6 +1003,75 @@ export interface components {
             /** Overs */
             overs: string;
         };
+        /** FieldingCareer */
+        FieldingCareer: {
+            /** Match Type */
+            match_type: string;
+            /** Matches */
+            matches: number;
+            /** Catches */
+            catches: number;
+            /** Stumpings */
+            stumpings: number;
+            /** Run Outs */
+            run_outs: number;
+        };
+        /** FootballLeader */
+        FootballLeader: {
+            /** Appearances */
+            appearances: number;
+            /** Starts */
+            starts: number;
+            /** Minutes */
+            minutes: number;
+            /** Goals */
+            goals: number;
+            /** Penalty Goals */
+            penalty_goals: number;
+            /** Own Goals */
+            own_goals: number;
+            /** Assists */
+            assists: number;
+            /** Shots */
+            shots: number;
+            /** Shots On Target */
+            shots_on_target: number;
+            /** Xg */
+            xg: number;
+            /** Npxg */
+            npxg: number;
+            /** Key Passes */
+            key_passes: number;
+            /** Passes */
+            passes: number;
+            /** Passes Completed */
+            passes_completed: number;
+            /** Pass Accuracy */
+            pass_accuracy: number | null;
+            /** Crosses */
+            crosses: number;
+            /** Dribbles */
+            dribbles: number;
+            /** Dribbles Completed */
+            dribbles_completed: number;
+            /** Tackles */
+            tackles: number;
+            /** Tackles Won */
+            tackles_won: number;
+            /** Interceptions */
+            interceptions: number;
+            /** Yellow Cards */
+            yellow_cards: number;
+            /** Red Cards */
+            red_cards: number;
+            per90: components["schemas"]["Per90"] | null;
+            /** Rank */
+            rank: number;
+            player: components["schemas"]["PlayerRef"];
+            team: components["schemas"]["TeamRef"];
+            /** Value */
+            value: number;
+        };
         /** FootballMatchDetail */
         FootballMatchDetail: {
             /** Id */
@@ -948,6 +1137,55 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** FootballPlayerProfile */
+        FootballPlayerProfile: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Full Name */
+            full_name: string | null;
+            /** Country */
+            country: string | null;
+            /** Teams */
+            teams: components["schemas"]["TeamRef"][];
+            totals: components["schemas"]["PlayerTotals"];
+            /** Seasons */
+            seasons: components["schemas"]["PlayerSeasonRow"][];
+            /** Matches */
+            matches: components["schemas"]["PlayerMatchEntry"][];
+            source: components["schemas"]["SourceRef"];
+        };
+        /** FootballPlayerSearchResult */
+        FootballPlayerSearchResult: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Full Name */
+            full_name: string | null;
+            /** Country */
+            country: string | null;
+            /** Team */
+            team: string | null;
+            /** Appearances */
+            appearances: number;
+        };
+        /** FootballTeamProfile */
+        FootballTeamProfile: {
+            team: components["schemas"]["TeamRef"];
+            /** Gender */
+            gender: string;
+            /** Records */
+            records: components["schemas"]["TeamSeasonRecord"][];
+            /** Matches */
+            matches: components["schemas"]["FootballMatchSummary"][];
+            /** Top Scorers */
+            top_scorers: components["schemas"]["FootballLeader"][];
+            /** Top Creators */
+            top_creators: components["schemas"]["FootballLeader"][];
+            source: components["schemas"]["SourceRef"];
+        };
         /** GoalEntry */
         GoalEntry: {
             /** Period */
@@ -964,6 +1202,13 @@ export interface components {
             penalty: boolean;
             /** Xg */
             xg: number | null;
+        };
+        /** GroupTable */
+        GroupTable: {
+            /** Name */
+            name: string;
+            /** Standings */
+            standings: components["schemas"]["Standing"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1047,6 +1292,13 @@ export interface components {
             total: number;
             /** Wickets */
             wickets: number;
+        };
+        /** KnockoutRound */
+        KnockoutRound: {
+            /** Stage */
+            stage: string;
+            /** Matches */
+            matches: components["schemas"]["FootballMatchSummary"][];
         };
         /** LineupEntry */
         LineupEntry: {
@@ -1279,6 +1531,28 @@ export interface components {
             /** Unbroken */
             unbroken: boolean;
         };
+        /**
+         * Per90
+         * @description Rates per 90 minutes played (null below 90 minutes, where they mean little).
+         */
+        Per90: {
+            /** Goals */
+            goals: number;
+            /** Assists */
+            assists: number;
+            /** Xg */
+            xg: number;
+            /** Npxg */
+            npxg: number;
+            /** Shots */
+            shots: number;
+            /** Key Passes */
+            key_passes: number;
+            /** Tackles Won */
+            tackles_won: number;
+            /** Interceptions */
+            interceptions: number;
+        };
         /** Period */
         Period: {
             /** Matches */
@@ -1313,12 +1587,46 @@ export interface components {
             /** Bowling */
             bowling: components["schemas"]["BowlingInningsEntry"][];
         };
+        /** PlayerMatchEntry */
+        PlayerMatchEntry: {
+            /** Match Id */
+            match_id: number;
+            /**
+             * Match Date
+             * Format: date
+             */
+            match_date: string;
+            competition: components["schemas"]["CompetitionRef"];
+            season: components["schemas"]["SeasonRef"];
+            /** Stage */
+            stage: string | null;
+            team: components["schemas"]["TeamRef"];
+            opponent: components["schemas"]["TeamRef"];
+            /** Score */
+            score: string;
+            /** Started */
+            started: boolean;
+            /** Minutes */
+            minutes: number | null;
+            /** Goals */
+            goals: number;
+            /** Assists */
+            assists: number;
+            /** Shots */
+            shots: number;
+            /** Xg */
+            xg: number;
+        };
         /** PlayerProfile */
         PlayerProfile: {
             /** Id */
             id: number;
             /** Name */
             name: string;
+            /** Unique Name */
+            unique_name: string | null;
+            /** Also Known As */
+            also_known_as: string[];
             /** Gender */
             gender: string | null;
             /** Matches */
@@ -1333,6 +1641,8 @@ export interface components {
             batting: components["schemas"]["BattingCareer"][];
             /** Bowling */
             bowling: components["schemas"]["BowlingCareer"][];
+            /** Fielding */
+            fielding: components["schemas"]["FieldingCareer"][];
             source: components["schemas"]["SourceRef"];
         };
         /** PlayerRef */
@@ -1348,6 +1658,12 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Unique Name */
+            unique_name: string | null;
+            /** Also Known As */
+            also_known_as: string[];
+            /** Team */
+            team: string | null;
             /** Matches */
             matches: number;
             /**
@@ -1355,6 +1671,109 @@ export interface components {
              * Format: date
              */
             last_match: string;
+        };
+        /** PlayerSeasonRow */
+        PlayerSeasonRow: {
+            /** Appearances */
+            appearances: number;
+            /** Starts */
+            starts: number;
+            /** Minutes */
+            minutes: number;
+            /** Goals */
+            goals: number;
+            /** Penalty Goals */
+            penalty_goals: number;
+            /** Own Goals */
+            own_goals: number;
+            /** Assists */
+            assists: number;
+            /** Shots */
+            shots: number;
+            /** Shots On Target */
+            shots_on_target: number;
+            /** Xg */
+            xg: number;
+            /** Npxg */
+            npxg: number;
+            /** Key Passes */
+            key_passes: number;
+            /** Passes */
+            passes: number;
+            /** Passes Completed */
+            passes_completed: number;
+            /** Pass Accuracy */
+            pass_accuracy: number | null;
+            /** Crosses */
+            crosses: number;
+            /** Dribbles */
+            dribbles: number;
+            /** Dribbles Completed */
+            dribbles_completed: number;
+            /** Tackles */
+            tackles: number;
+            /** Tackles Won */
+            tackles_won: number;
+            /** Interceptions */
+            interceptions: number;
+            /** Yellow Cards */
+            yellow_cards: number;
+            /** Red Cards */
+            red_cards: number;
+            per90: components["schemas"]["Per90"] | null;
+            competition: components["schemas"]["CompetitionRef"];
+            season: components["schemas"]["SeasonRef"];
+            team: components["schemas"]["TeamRef"];
+        };
+        /** PlayerTotals */
+        PlayerTotals: {
+            /** Appearances */
+            appearances: number;
+            /** Starts */
+            starts: number;
+            /** Minutes */
+            minutes: number;
+            /** Goals */
+            goals: number;
+            /** Penalty Goals */
+            penalty_goals: number;
+            /** Own Goals */
+            own_goals: number;
+            /** Assists */
+            assists: number;
+            /** Shots */
+            shots: number;
+            /** Shots On Target */
+            shots_on_target: number;
+            /** Xg */
+            xg: number;
+            /** Npxg */
+            npxg: number;
+            /** Key Passes */
+            key_passes: number;
+            /** Passes */
+            passes: number;
+            /** Passes Completed */
+            passes_completed: number;
+            /** Pass Accuracy */
+            pass_accuracy: number | null;
+            /** Crosses */
+            crosses: number;
+            /** Dribbles */
+            dribbles: number;
+            /** Dribbles Completed */
+            dribbles_completed: number;
+            /** Tackles */
+            tackles: number;
+            /** Tackles Won */
+            tackles_won: number;
+            /** Interceptions */
+            interceptions: number;
+            /** Yellow Cards */
+            yellow_cards: number;
+            /** Red Cards */
+            red_cards: number;
+            per90: components["schemas"]["Per90"] | null;
         };
         /** ProjectionMetrics */
         ProjectionMetrics: {
@@ -1423,6 +1842,28 @@ export interface components {
             innings: components["schemas"]["InningsScorecard"][];
             source: components["schemas"]["SourceRef"];
         };
+        /** SeasonOverview */
+        SeasonOverview: {
+            competition: components["schemas"]["CompetitionRead"];
+            season: components["schemas"]["SeasonRef"];
+            /** Matches */
+            matches: number;
+            /** Goals */
+            goals: number;
+            /** Goals Per Match */
+            goals_per_match: number | null;
+            /** Groups */
+            groups: components["schemas"]["GroupTable"][];
+            /** Knockout */
+            knockout: components["schemas"]["KnockoutRound"][];
+            /** Top Scorers */
+            top_scorers: components["schemas"]["FootballLeader"][];
+            /** Top Assists */
+            top_assists: components["schemas"]["FootballLeader"][];
+            /** Top Xg */
+            top_xg: components["schemas"]["FootballLeader"][];
+            source: components["schemas"]["SourceRef"];
+        };
         /** SeasonRead */
         SeasonRead: {
             /** Id */
@@ -1488,6 +1929,28 @@ export interface components {
             team: components["schemas"]["TeamRef"];
             /** Players */
             players: components["schemas"]["PlayerRef"][];
+        };
+        /** Standing */
+        Standing: {
+            /** Position */
+            position: number;
+            team: components["schemas"]["TeamRef"];
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Drawn */
+            drawn: number;
+            /** Lost */
+            lost: number;
+            /** Goals For */
+            goals_for: number;
+            /** Goals Against */
+            goals_against: number;
+            /** Goal Difference */
+            goal_difference: number;
+            /** Points */
+            points: number;
         };
         /** TeamCount */
         TeamCount: {
@@ -1582,6 +2045,31 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** TeamSeasonRecord */
+        TeamSeasonRecord: {
+            competition: components["schemas"]["CompetitionRef"];
+            season: components["schemas"]["SeasonRef"];
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Drawn */
+            drawn: number;
+            /** Lost */
+            lost: number;
+            /** Goals For */
+            goals_for: number;
+            /** Goals Against */
+            goals_against: number;
+            /** Xg For */
+            xg_for: number;
+            /** Xg Against */
+            xg_against: number;
+            /** Shootouts Won */
+            shootouts_won: number;
+            /** Shootouts Lost */
+            shootouts_lost: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -2550,6 +3038,211 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MatchShots"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_players_api_v1_football_players_get: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FootballPlayerSearchResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_player_api_v1_football_players__player_id__get: {
+        parameters: {
+            query?: {
+                competition_id?: number | null;
+                season_id?: number | null;
+                team_id?: number | null;
+                gender?: string | null;
+            };
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FootballPlayerProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_player_shots_api_v1_football_players__player_id__shots_get: {
+        parameters: {
+            query?: {
+                competition_id?: number | null;
+                season_id?: number | null;
+                team_id?: number | null;
+                gender?: string | null;
+            };
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_leaders_api_v1_football_leaders_get: {
+        parameters: {
+            query?: {
+                sort?: string;
+                min_minutes?: number | null;
+                limit?: number;
+                competition_id?: number | null;
+                season_id?: number | null;
+                team_id?: number | null;
+                gender?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FootballLeader"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_team_api_v1_football_teams__team_id__get: {
+        parameters: {
+            query?: {
+                season_id?: number | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FootballTeamProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_season_api_v1_football_seasons__season_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                season_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonOverview"];
                 };
             };
             /** @description Validation Error */

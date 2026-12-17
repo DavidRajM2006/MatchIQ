@@ -132,8 +132,20 @@ class Scorecard(BaseModel):
 class PlayerSearchResult(BaseModel):
     id: int
     name: str
+    # Tell apart people who share a name: "Rohit Sharma (2)", other names, main team.
+    unique_name: str | None
+    also_known_as: list[str]
+    team: str | None
     matches: int
     last_match: date
+
+
+class FieldingCareer(BaseModel):
+    match_type: str
+    matches: int
+    catches: int
+    stumpings: int
+    run_outs: int
 
 
 class BattingCareer(BaseModel):
@@ -178,6 +190,8 @@ class TeamCount(BaseModel):
 class PlayerProfile(BaseModel):
     id: int
     name: str
+    unique_name: str | None
+    also_known_as: list[str]
     gender: str | None
     matches: int
     first_match: date | None
@@ -185,6 +199,7 @@ class PlayerProfile(BaseModel):
     teams: list[TeamCount]
     batting: list[BattingCareer]
     bowling: list[BowlingCareer]
+    fielding: list[FieldingCareer]
     source: SourceRef
 
 

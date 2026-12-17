@@ -39,7 +39,7 @@ function mockCricketApi() {
       case '/api/v1/cricket/players/11/innings':
         return { body: playerInnings }
       case '/api/v1/cricket/players':
-        return { body: [{ id: 21, name: 'B1', matches: 10, last_match: '2026-01-02' }] }
+        return { body: [{ id: 21, name: 'B1', unique_name: null, also_known_as: ['Bee One'], team: 'Beta XI', matches: 10, last_match: '2026-01-02' }] }
       case '/api/v1/cricket/leaders/batting':
         return { body: battingLeaders }
       case '/api/v1/cricket/leaders/bowling':
@@ -174,7 +174,7 @@ describe('compare, leaders, head-to-head', () => {
   it('highlights the better figure in each row', async () => {
     mockCricketApi()
     renderRoute('/cricket/compare?a=11&b=21')
-    const table = await screen.findByRole('region', { name: 'Batting comparison' })
+    const table = await screen.findByRole('region', { name: /Batting comparison/ })
     const runs = within(table).getByRole('row', { name: /^Runs/ })
     expect(within(runs).getAllByRole('cell')[0]).toHaveTextContent('Better: 300')
     const ducks = within(table).getByRole('row', { name: /^Ducks/ })

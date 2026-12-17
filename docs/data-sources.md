@@ -28,6 +28,9 @@ recorded here when the source is actually imported.
   `data_source.attribution` (slug `cricsheet`) and state that the data was converted.
 - Format: JSON v1.x (https://cricsheet.org/format/json/); files with other major versions are rejected.
 - Identity: people and venues are keyed by Cricsheet registry ids, never by name.
+- People register (https://cricsheet.org/register/, `people.csv` and `names.csv`, same
+  ODC-BY licence, checked 2026-12-17): adds unique names and alternative names for search.
+  Only people already imported are updated.
 - Imported: match info, outcome, squads, innings, every delivery, wickets and fielders,
   innings-level penalty runs (added to that innings' total and shown under extras — verified
   against the stated result margins of matches where they occur).

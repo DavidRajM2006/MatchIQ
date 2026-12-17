@@ -1,10 +1,10 @@
 import { Link, useSearchParams } from 'react-router'
 import { usePlayer } from '../../api/hooks'
-import type { BattingCareer, BowlingCareer, PlayerProfile } from '../../api/types'
+import type { BattingCareer, BowlingCareer, FieldingCareer, PlayerProfile } from '../../api/types'
 import { ErrorState, Loading } from '../../components/Feedback'
 import { Select } from '../../components/Select'
 import { formatNumber } from '../../lib/format'
-import { FORMAT_OPTIONS } from '../../lib/options'
+import { FORMAT_OPTIONS, formatLabel, sortFormats } from '../../lib/options'
 import { PlayerSearch } from './PlayerSearch'
 
 type Better = 'high' | 'low' | null
@@ -21,6 +21,7 @@ const num = (n: number | null | undefined, digits = 0) =>
   n === null || n === undefined ? '–' : digits ? formatNumber(n, digits) : n.toLocaleString()
 
 const BATTING: Metric<BattingCareer>[] = [
+  { label: 'Matches', value: (r) => r?.matches ?? null, better: null },
   { label: 'Innings', value: (r) => r?.innings ?? null, better: null },
   { label: 'Runs', value: (r) => r?.runs ?? null, better: 'high' },
   { label: 'Highest score', value: (r) => (r?.highest_score ? parseInt(r.highest_score, 10) : null), display: (r) => r?.highest_score ?? '–', better: 'high' },
@@ -42,6 +43,12 @@ const BOWLING: Metric<BowlingCareer>[] = [
   { label: 'Strike rate', hint: 'Balls per wicket', value: (r) => r?.strike_rate ?? null, display: (r) => num(r?.strike_rate, 1), better: 'low' },
   { label: '5-wicket hauls', value: (r) => r?.five_wickets ?? null, better: 'high' },
   { label: 'Maidens', value: (r) => r?.maidens ?? null, better: 'high' },
+]
+
+const FIELDING: Metric<FieldingCareer>[] = [
+  { label: 'Catches', value: (r) => r?.catches ?? null, better: 'high' },
+  { label: 'Stumpings', value: (r) => r?.stumpings ?? null, better: 'high' },
+  { label: 'Run-outs', hint: 'Every fielder involved is credited', value: (r) => r?.run_outs ?? null, better: 'high' },
 ]
 
 function winner(a: number | null, b: number | null, better: Better): 'a' | 'b' | null {
@@ -93,10 +100,7 @@ export function ComparePage() {
       ) : !pa.data || !pb.data ? (
         <Loading label="Loading players…" />
       ) : (
-        <>
-          <ComparisonTable title="Batting" metrics={BATTING} a={pa.data} b={pb.data} rows={(p) => p.batting} />
-          <ComparisonTable title="Bowling" metrics={BOWLING} a={pa.data} b={pb.data} rows={(p) => p.bowling} />
-        </>
+        <Comparison a={pa.data} b={pb.data} format={format} />
       )}
     </div>
   )
@@ -132,40 +136,57 @@ function PlayerSlot({
   )
 }
 
-/** Combine a player's per-format rows when no format is chosen is NOT done: rates can't be
- * summed across formats honestly. With "All formats" we show each player's first format row
- * only if both have exactly one format; otherwise we ask the user to pick a format. */
+function formatsOf(p: PlayerProfile): string[] {
+  return [...p.batting, ...p.bowling, ...p.fielding].map((r) => r.match_type)
+}
+
+/** One block per format both players can be compared in: rates from different formats are
+ * never mixed (a Test average and a T20 average measure different things). */
+function Comparison({ a, b, format }: { a: PlayerProfile; b: PlayerProfile; format: string }) {
+  const formats = format ? [format] : sortFormats([...new Set([...formatsOf(a), ...formatsOf(b)])])
+  if (formats.length === 0) return <p className="text-sm text-slate-500">No recorded figures to compare.</p>
+  const pick = <T extends { match_type: string }>(rows: T[], f: string) => rows.find((r) => r.match_type === f)
+  return (
+    <div className="space-y-8">
+      {formats.map((f) => (
+        <section key={f} aria-labelledby={`cmp-${f}`} className="space-y-3">
+          <h2 id={`cmp-${f}`} className="text-lg font-semibold">
+            {formatLabel(f)}
+          </h2>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <ComparisonTable title="Batting" metrics={BATTING} a={a} b={b} rowA={pick(a.batting, f)} rowB={pick(b.batting, f)} />
+            <div className="space-y-4">
+              <ComparisonTable title="Bowling" metrics={BOWLING} a={a} b={b} rowA={pick(a.bowling, f)} rowB={pick(b.bowling, f)} />
+              <ComparisonTable title="Fielding" metrics={FIELDING} a={a} b={b} rowA={pick(a.fielding, f)} rowB={pick(b.fielding, f)} />
+            </div>
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}
+
 function ComparisonTable<T extends { match_type: string }>({
   title,
   metrics,
   a,
   b,
-  rows,
+  rowA,
+  rowB,
 }: {
   title: string
   metrics: Metric<T>[]
   a: PlayerProfile
   b: PlayerProfile
-  rows: (p: PlayerProfile) => T[]
+  rowA: T | undefined
+  rowB: T | undefined
 }) {
-  const ra = rows(a)
-  const rb = rows(b)
-  if (ra.length > 1 || rb.length > 1) {
-    return (
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        {title}: these players have figures in more than one format. Choose a format above to compare
-        like with like.
-      </p>
-    )
-  }
-  const [rowA, rowB] = [ra[0], rb[0]]
   if (!rowA && !rowB) return null
   return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white" aria-label={`${title} comparison`}>
+    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white" aria-label={`${title} comparison, ${formatLabel((rowA ?? rowB)!.match_type)}`}>
       <table className="w-full text-sm">
         <caption className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-left font-semibold">
           {title}
-          {rowA || rowB ? <span className="ml-2 font-normal text-slate-500">({(rowA ?? rowB)!.match_type})</span> : null}
         </caption>
         <thead>
           <tr className="text-xs uppercase tracking-wide text-slate-500">

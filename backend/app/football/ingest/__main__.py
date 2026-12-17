@@ -104,7 +104,7 @@ def cmd_download(root: Path, wanted: list[tuple[int, int]]) -> int:
     return 0
 
 
-def cmd_import(root: Path, wanted: list[tuple[int, int]]) -> int:
+def cmd_import(root: Path, wanted: list[tuple[int, int]], force: bool = False) -> int:
     if wanted:
         seasons = _pick(root, wanted)
     else:  # every season whose match list has been downloaded
@@ -130,7 +130,7 @@ def cmd_import(root: Path, wanted: list[tuple[int, int]]) -> int:
                     events = events_adapter.validate_python(
                         _read(root / "events" / f"{m.match_id}.json")
                     )
-                    counts[load_match(session, resolver, cs, m, lineups, events)] += 1
+                    counts[load_match(session, resolver, cs, m, lineups, events, force=force)] += 1
                     session.commit()
                 except (FileNotFoundError, ValidationError, ValueError, IntegrityError) as exc:
                     session.rollback()
@@ -151,6 +151,9 @@ def main(argv: list[str] | None = None) -> int:
         "--season", action="append", type=_season_arg, default=[], help="COMP/SEASON"
     )
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR, help="local copy of the data")
+    parser.add_argument(
+        "--force", action="store_true", help="re-import unchanged matches (after an app upgrade)"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     if args.command == "list":
@@ -159,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.season:
             parser.error("download needs at least one --season (the full dataset is several GB)")
         return cmd_download(args.dir, args.season)
-    return cmd_import(args.dir, args.season)
+    return cmd_import(args.dir, args.season, args.force)
 
 
 if __name__ == "__main__":

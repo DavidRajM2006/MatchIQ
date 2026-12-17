@@ -3,10 +3,10 @@ import { useMatches, useSeasons, useTeams } from '../../api/hooks'
 import type { MatchSummary } from '../../api/types'
 import { EmptyState, ErrorState, Loading } from '../../components/Feedback'
 import { Pagination } from '../../components/Pagination'
-import { formatDateRange, GENDER_LABEL } from '../../lib/format'
+import { formatDateRange, GENDER_LABEL, matchFormat } from '../../lib/format'
+import { FORMATS, formatLabel } from '../../lib/options'
 
 const PAGE_SIZE = 20
-const FORMATS = ['Test', 'ODI', 'T20', 'IT20', 'ODM', 'MDM']
 
 /** Read a positive integer from the URL, ignoring anything malformed. */
 function intParam(value: string | null): number | undefined {
@@ -58,7 +58,7 @@ export function MatchListPage() {
         <select id="f-format" className={select} value={matchType} onChange={(e) => update('format', e.target.value)}>
           <option value="">All formats</option>
           {FORMATS.map((f) => (
-            <option key={f} value={f}>{f}</option>
+            <option key={f} value={f}>{formatLabel(f)}</option>
           ))}
         </select>
 
@@ -134,7 +134,7 @@ function MatchRow({ match: m }: { match: MatchSummary }) {
             {m.teams.map((t) => t.name).join(' vs ')}
           </p>
           <p className="text-xs text-slate-500">
-            {formatDateRange(m.start_date, m.end_date)} · {m.match_type} ·{' '}
+            {formatDateRange(m.start_date, m.end_date)} · {matchFormat(m)} ·{' '}
             {GENDER_LABEL[m.gender] ?? m.gender}
           </p>
         </div>

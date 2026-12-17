@@ -107,12 +107,25 @@ class PositionSpell(_Model):
     to_period: int | None = None
 
 
+class Card(_Model):
+    card_type: str
+    period: int | None = None
+    time: str | None = None
+
+
 class LineupPlayer(_Model):
     player_id: int
     player_name: str
     player_nickname: str | None = None
     jersey_number: int | None = None
+    country: Named | None = None
     positions: list[PositionSpell] = []
+    cards: list[Card] = []
+
+    @property
+    def display_name(self) -> str:
+        """The name people know: StatsBomb's nickname ("Lionel Messi") when it has one."""
+        return (self.player_nickname or self.player_name).strip()
 
 
 class TeamLineup(_Model):

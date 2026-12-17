@@ -87,7 +87,7 @@ def test_goals_include_own_goals_credited_to_the_right_team(
     assert [
         (g["minute"], g["team"]["name"], g["scorer"]["name"], g["own_goal"], g["xg"]) for g in goals
     ] == [
-        (10, "Home FC", "H9", False, 0.35),
+        (10, "Home FC", "Nine", False, 0.35),
         (30, "Away FC", "A10", False, 0.5),
         (70, "Home FC", "A4", True, None),  # A4's own goal counts for Home FC
     ]
@@ -97,7 +97,7 @@ def test_lineups_starters_first_with_minutes(client: TestClient, db: Session) ->
     _load(db)
     home, away = client.get(f"{API}/matches/{_match_id(client)}").json()["lineups"]
     assert len(home["players"]) == 12 and sum(p["started"] for p in home["players"]) == 11
-    assert home["players"][-1]["player"]["name"] == "H12" and home["players"][-1]["minutes"] == 33
+    assert home["players"][-1]["player"]["name"] == "H12" and home["players"][-1]["minutes"] == 30
     assert away["players"][-1] == {
         "player": away["players"][-1]["player"],
         "jersey_number": 12,
@@ -114,7 +114,7 @@ def test_shots_for_shot_map_exclude_shootouts(client: TestClient, db: Session) -
     assert detail["stats"][0]["shots"] == 2  # shoot-out kicks are not match statistics
     shots = client.get(f"{API}/matches/{_match_id(client)}/shots").json()["shots"]
     assert [(s["player"]["name"], s["xg"], s["is_goal"], s["on_target"]) for s in shots] == [
-        ("H9", 0.35, True, True),
+        ("Nine", 0.35, True, True),
         ("A9", 0.12, False, True),
         ("A10", 0.5, True, True),
         ("H12", 0.05, False, False),

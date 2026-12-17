@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react'
-import type { FootballMatchDetail, FootballMatchPage, MatchShots } from '../../api/types'
+import type { FootballLeader, FootballMatchDetail, FootballMatchPage, FootballPlayerProfile, MatchShots, SeasonOverview } from '../../api/types'
 import { mockFetch, renderRoute } from '../../test/utils'
 
 // Invented match (same as the backend's tests/football_factory.py), not real data.
@@ -43,6 +43,49 @@ const shot = { period: 1, minute: 10, second: 0, team: home, player: { id: 109, 
 const shots: MatchShots = { match_id: 9, shots: [shot, { ...shot, minute: 29, team: away, player: { id: 209, name: 'A9' }, xg: 0.12, outcome: 'Saved', is_goal: false }], source }
 const page: FootballMatchPage = { items: [summary], total: 1, limit: 20, offset: 0 }
 
+const zeroTotals = {
+  appearances: 1, starts: 1, minutes: 93, goals: 1, penalty_goals: 0, own_goals: 0, assists: 0, shots: 1,
+  shots_on_target: 1, xg: 0.35, npxg: 0.35, key_passes: 0, passes: 0, passes_completed: 0, pass_accuracy: null,
+  crosses: 0, dribbles: 0, dribbles_completed: 0, tackles: 0, tackles_won: 0, interceptions: 0, yellow_cards: 0,
+  red_cards: 0, per90: { goals: 0.97, assists: 0, xg: 0.34, npxg: 0.34, shots: 0.97, key_passes: 0, tackles_won: 0, interceptions: 0 },
+}
+const leader: FootballLeader = { ...zeroTotals, rank: 1, player: { id: 109, name: 'Nine' }, team: home, value: 1 }
+const competition = { id: 3, name: 'Invented Cup', country: null, gender: 'male', is_international: true, seasons: [{ id: 4, name: '2030', matches: 1 }] }
+const season: SeasonOverview = {
+  competition,
+  season: { id: 4, name: '2030' },
+  matches: 1,
+  goals: 3,
+  goals_per_match: 3,
+  groups: [
+    {
+      name: 'Group 1',
+      standings: [
+        { position: 1, team: home, played: 1, won: 1, drawn: 0, lost: 0, goals_for: 2, goals_against: 1, goal_difference: 1, points: 3 },
+        { position: 2, team: away, played: 1, won: 0, drawn: 0, lost: 1, goals_for: 1, goals_against: 2, goal_difference: -1, points: 0 },
+      ],
+    },
+  ],
+  knockout: [{ stage: 'Final', matches: [summary] }],
+  top_scorers: [leader],
+  top_assists: [],
+  top_xg: [{ ...leader, value: 0.35 }],
+  source,
+}
+const player: FootballPlayerProfile = {
+  id: 109,
+  name: 'Nine',
+  full_name: 'H9 Full Name',
+  country: 'Homeland',
+  teams: [home],
+  totals: zeroTotals,
+  seasons: [{ ...zeroTotals, competition: { id: 3, name: 'Invented Cup' }, season: { id: 4, name: '2030' }, team: home }],
+  matches: [
+    { match_id: 9, match_date: '2030-06-01', competition: { id: 3, name: 'Invented Cup' }, season: { id: 4, name: '2030' }, stage: 'Final', team: home, opponent: away, score: '2-1', started: true, minutes: 93, goals: 1, assists: 0, shots: 1, xg: 0.35 },
+  ],
+  source,
+}
+
 function mockFootballApi() {
   return mockFetch((url) => {
     switch (url.pathname) {
@@ -54,6 +97,14 @@ function mockFootballApi() {
         return { body: detail }
       case '/api/v1/football/matches/9/shots':
         return { body: shots }
+      case '/api/v1/football/seasons/4':
+        return { body: season }
+      case '/api/v1/football/leaders':
+        return { body: url.searchParams.get('sort') === 'goals_per90' ? [] : [leader] }
+      case '/api/v1/football/players/109':
+        return { body: player }
+      case '/api/v1/football/players/109/shots':
+        return { body: [shot] }
       default:
         return { status: 404, body: { title: 'Not found', detail: 'Not found' } }
     }
@@ -86,5 +137,35 @@ describe('football pages', () => {
     expect(screen.getByLabelText("H9 (Home FC), 11': Goal, xG 0.35")).toBeInTheDocument()
     expect(screen.getByText('unused')).toBeInTheDocument()
     expect(screen.getByText(/Data provided by StatsBomb/)).toBeInTheDocument()
+  })
+
+  it('shows a tournament with group table, knockout rounds and top scorers', async () => {
+    mockFootballApi()
+    renderRoute('/football/seasons/4')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invented Cup 2030' })).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: 'Group 1' })
+    const rows = within(table).getAllByRole('row')
+    expect(rows[1]).toHaveTextContent('1Home FC110021+13')
+    expect(screen.getByRole('link', { name: /Home FC 2–1 Away FC/ })).toHaveAttribute('href', '/football/matches/9')
+    expect(within(screen.getByRole('region', { name: 'Top scorers' })).getByRole('link', { name: 'Nine' })).toBeInTheDocument()
+  })
+
+  it('shows leaderboards and explains empty per-90 lists', async () => {
+    mockFootballApi()
+    renderRoute('/football/leaders')
+    expect(await screen.findByRole('link', { name: 'Nine' })).toHaveAttribute('href', '/football/players/109')
+    renderRoute('/football/leaders?sort=goals_per90')
+    expect(await screen.findByText('No player has enough minutes for this list.')).toBeInTheDocument()
+  })
+
+  it('shows a player page with totals, per-90 rates, competitions and matches', async () => {
+    mockFootballApi()
+    renderRoute('/football/players/109')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nine' })).toBeInTheDocument()
+    expect(screen.getByText('H9 Full Name · Homeland')).toBeInTheDocument()
+    expect(screen.getByText(/0.97 goals/)).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Statistics by competition' })).toHaveTextContent('Invented Cup 2030')
+    expect(screen.getByRole('link', { name: 'vs Away FC' })).toHaveAttribute('href', '/football/matches/9')
+    expect(await screen.findByRole('img', { name: 'Shot map: 1 shots' })).toBeInTheDocument()
   })
 })

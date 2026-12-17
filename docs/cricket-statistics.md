@@ -11,6 +11,26 @@ official career records (e.g. matches Cricsheet does not have).
 - A player "batted" in an innings if they faced a ball, stood at the non-striker's end,
   or were dismissed (e.g. run out without facing).
 
+## Formats
+| Format | Matches included |
+|---|---|
+| Test, ODI | as Cricsheet labels them |
+| T20I | T20 matches between international teams |
+| T20 ("All T20s") | **every** T20 match: internationals and leagues (IPL) together, as on most cricket sites, so T20I figures are also inside it |
+
+## Players and names
+Cricsheet names players as scorecards do ("RG Sharma"), and different people can share a
+name. Identity always comes from Cricsheet's register id, never the name. Cricsheet's
+people register (`python -m app.cricket.ingest.register`) adds each person's unique name
+("Rohit Sharma (2)") and the other names they are known by ("Rohit Sharma" for RG Sharma),
+so searches find them; results show each player's main team to tell namesakes apart.
+
+## Coverage
+Cricsheet's archive starts around 2002 for international matches and is missing a few
+matches, so careers that began earlier, or that include missing matches, total slightly
+less than official records. Example: Rohit Sharma's official T20I record is 159 matches,
+4,231 runs and 5 hundreds; the archive holds 153 of those matches (4,027 runs, 4 hundreds).
+
 ## Batting
 | Figure | Definition |
 |---|---|
@@ -70,3 +90,11 @@ gender ("India" men's and women's are different teams).
 ## Leaderboards
 Rate-based rankings (average, strike rate, economy) default to a minimum of 10 innings so a
 single short innings cannot top the list; the qualification can be changed.
+
+## Fielding
+| Figure | Definition |
+|---|---|
+| Catches | dismissals *caught* credited to the named fielder; a *caught and bowled* is the bowler's catch |
+| Stumpings | dismissals *stumped*, credited to the wicketkeeper named |
+| Run-outs | every fielder named in a run-out is credited (so one run-out can count for two fielders) |
+| Substitutes | catches by substitute fielders are not credited to anyone's career |

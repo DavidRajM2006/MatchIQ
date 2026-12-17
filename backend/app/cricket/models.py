@@ -190,7 +190,7 @@ class CricketWicketFielder(Base):
         ForeignKey("cr_wicket.id", ondelete="CASCADE"), index=True
     )
     # Null when the source names a fielder it has no registry id for (rare, e.g. some subs).
-    person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"), index=True)
     # Null when an unidentified substitute took the catch (shown as "sub").
     name: Mapped[str | None] = mapped_column(String(200))
     is_substitute: Mapped[bool] = mapped_column(Boolean, default=False)

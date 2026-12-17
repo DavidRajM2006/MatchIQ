@@ -24,6 +24,7 @@ from app.cricket.schemas import (
     BowlingCareer,
     BowlingInningsEntry,
     BowlingLeader,
+    FieldingCareer,
     HeadToHead,
     InningsProgression,
     InningsTotal,
@@ -45,7 +46,7 @@ from app.cricket.schemas import (
     VenueRecord,
     VenueRef,
 )
-from app.shared.models import Person, Team, Venue
+from app.shared.models import Person, PersonAlias, Team, Venue
 
 MP, M = CricketMatchPlayer, CricketMatch
 
@@ -66,25 +67,76 @@ def _overs(balls: int, bpo: int) -> str:
 
 
 def search_players(db: Session, q: str, limit: int) -> list[PlayerSearchResult]:
-    """Players whose name contains `q`, most-capped first."""
+    """Players whose name, unique name or any alternative name contains `q`, most-capped first."""
+    pattern = f"%{_escape_like(q)}%"
+    alias_match = select(PersonAlias.person_id).where(PersonAlias.alias.ilike(pattern, escape="\\"))
     rows = db.execute(
         select(
             Person.id,
             Person.name,
+            Person.unique_name,
             func.count(MP.match_id).label("matches"),
             func.max(M.start_date).label("last_match"),
         )
         .join(MP, MP.person_id == Person.id)
         .join(M, M.id == MP.match_id)
-        .where(Person.name.ilike(f"%{_escape_like(q)}%", escape="\\"))
-        .group_by(Person.id, Person.name)
+        .where(
+            or_(
+                Person.name.ilike(pattern, escape="\\"),
+                Person.unique_name.ilike(pattern, escape="\\"),
+                Person.id.in_(alias_match),
+            )
+        )
+        .group_by(Person.id, Person.name, Person.unique_name)
         .order_by(func.count(MP.match_id).desc(), Person.name)
         .limit(limit)
     ).all()
+    ids = [r.id for r in rows]
+    aliases = _aliases(db, ids)
+    main_team = _main_teams(db, ids)
     return [
-        PlayerSearchResult(id=r.id, name=r.name, matches=r.matches, last_match=r.last_match)
+        PlayerSearchResult(
+            id=r.id,
+            name=r.name,
+            unique_name=r.unique_name if r.unique_name != r.name else None,
+            also_known_as=aliases.get(r.id, []),
+            team=main_team.get(r.id),
+            matches=r.matches,
+            last_match=r.last_match,
+        )
         for r in rows
     ]
+
+
+def _aliases(db: Session, ids: list[int]) -> dict[int, list[str]]:
+    out: dict[int, list[str]] = defaultdict(list)
+    if ids:
+        for pid, alias in db.execute(
+            select(PersonAlias.person_id, PersonAlias.alias)
+            .where(PersonAlias.person_id.in_(ids))
+            .order_by(func.length(PersonAlias.alias).desc(), PersonAlias.alias)
+        ):
+            out[pid].append(alias)
+    return out
+
+
+def _main_teams(db: Session, ids: list[int]) -> dict[int, str]:
+    """Each player's most frequent team, to tell apart people with the same name."""
+    if not ids:
+        return {}
+    counts = (
+        select(MP.person_id, MP.team_id, func.count().label("n"))
+        .where(MP.person_id.in_(ids))
+        .group_by(MP.person_id, MP.team_id)
+        .subquery()
+    )
+    best: dict[int, tuple[int, str]] = {}
+    for pid, name, n in db.execute(
+        select(counts.c.person_id, Team.name, counts.c.n).join(Team, Team.id == counts.c.team_id)
+    ):
+        if pid not in best or n > best[pid][0]:
+            best[pid] = (n, name)
+    return {pid: name for pid, (_, name) in best.items()}
 
 
 def _get_player_or_404(db: Session, player_id: int) -> Person:
@@ -98,7 +150,7 @@ def _get_player_or_404(db: Session, player_id: int) -> Person:
 
 
 def _format_order(match_type: str) -> tuple[int, str]:
-    order = ["Test", "ODI", "T20", "IT20", "MDM", "ODM"]
+    order = ["Test", "ODI", "T20I", "T20", "IT20", "MDM", "ODM"]
     return (order.index(match_type) if match_type in order else len(order), match_type)
 
 
@@ -127,6 +179,7 @@ def player_profile(db: Session, player_id: int, f: stats.StatsFilters) -> Player
     matches = stats.matches_by_format(db, player_id, f)
     batting = stats.group_by_format(stats.player_batting_innings(db, player_id, f))
     bowling = stats.group_by_format(stats.player_bowling_innings(db, player_id, f))
+    fielding = stats.group_by_format(stats.player_fielding(db, player_id, f))
 
     batting_rows = []
     for mt in sorted(batting, key=_format_order):
@@ -171,10 +224,25 @@ def player_profile(db: Session, player_id: int, f: stats.StatsFilters) -> Player
             )
         )
 
+    # Every format played appears, even with no catches (a zero is a real figure).
+    fielding_rows = [
+        FieldingCareer(
+            match_type=mt,
+            matches=matches.get(mt, 0),
+            catches=sum(r.catches for r in fielding.get(mt, [])),
+            stumpings=sum(r.stumpings for r in fielding.get(mt, [])),
+            run_outs=sum(r.run_outs for r in fielding.get(mt, [])),
+        )
+        for mt in sorted(set(batting) | set(bowling) | set(fielding), key=_format_order)
+        if matches.get(mt)
+    ]
+
     source = repo.get_source(db, overview[4])
     return PlayerProfile(
         id=person.id,
         name=person.name,
+        unique_name=person.unique_name if person.unique_name != person.name else None,
+        also_known_as=_aliases(db, [person.id]).get(person.id, []),
         gender=overview[3],
         matches=overview[0],
         first_match=overview[1],
@@ -182,6 +250,7 @@ def player_profile(db: Session, player_id: int, f: stats.StatsFilters) -> Player
         teams=[TeamCount(team=teams[t], matches=n) for t, n in team_rows],
         batting=batting_rows,
         bowling=bowling_rows,
+        fielding=fielding_rows,
         source=SourceRef(
             slug=source.slug, name=source.name, kind=source.kind, attribution=source.attribution
         ),
@@ -311,7 +380,7 @@ def head_to_head(db: Session, team_id: int, opponent_id: int, match_type: str | 
         )
     )
     if match_type:
-        stmt = stmt.where(M.match_type == match_type)
+        stmt = stmt.where(stats.format_condition(match_type))
     played, won, lost, tied, drawn, no_result = db.execute(stmt).one()
     return HeadToHead(
         team=teams[team_id],
@@ -406,14 +475,15 @@ def team_profile(db: Session, team_id: int, match_type: str | None) -> TeamProfi
     if team is None or team.sport != "cricket":
         raise NotFoundError(f"Cricket team {team_id} not found")
     involved = or_(M.team1_id == team_id, M.team2_id == team_id)
-    conds = [involved] + ([M.match_type == match_type] if match_type else [])
+    conds = [involved] + ([stats.format_condition(match_type)] if match_type else [])
+    fmt = stats.format_expr()
     won = case((M.winner_id == team_id, 1), else_=0)
     lost = case((and_(M.winner_id.is_not(None), M.winner_id != team_id), 1), else_=0)
 
     records = []
     for r in db.execute(
         select(
-            M.match_type,
+            fmt,
             func.count(),
             func.sum(won),
             func.sum(lost),
@@ -424,7 +494,7 @@ def team_profile(db: Session, team_id: int, match_type: str | None) -> TeamProfi
             func.max(M.start_date),
         )
         .where(*conds)
-        .group_by(M.match_type)
+        .group_by(fmt)
     ):
         mt, played, w, lo, tied, drawn, nr, first, last = r
         decided = played - nr
@@ -491,7 +561,7 @@ def _innings_totals(db: Session, venue_id: int, match_type: str | None) -> list[
     Inn, D, W = CricketInnings, CricketDelivery, CricketWicket
     conds = [M.venue_id == venue_id, Inn.is_super_over.is_(False)]
     if match_type:
-        conds.append(M.match_type == match_type)
+        conds.append(stats.format_condition(match_type))
     runs = (
         select(D.innings_id, func.sum(D.runs_total).label("runs"))
         .join(Inn, Inn.id == D.innings_id)
@@ -516,7 +586,7 @@ def _innings_totals(db: Session, venue_id: int, match_type: str | None) -> list[
             Inn.batting_team_id,
             M.team1_id,
             M.team2_id,
-            M.match_type,
+            stats.format_expr().label("match_type"),
             M.start_date,
             M.winner_id,
             (func.coalesce(runs.c.runs, 0) + Inn.penalty_runs_pre + Inn.penalty_runs_post).label(
@@ -544,6 +614,8 @@ def venue_profile(db: Session, venue_id: int, match_type: str | None) -> VenuePr
     by_format: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in innings:
         by_format[r["match_type"]].append(r)
+        if r["match_type"] == "T20I":  # "T20" = all T20 matches here, as everywhere
+            by_format["T20"].append(r)
     teams = _team_refs(db, {t for r in innings for t in (r["team1_id"], r["team2_id"])})
 
     def total_ref(r: dict[str, Any]) -> InningsTotal:

@@ -17,6 +17,7 @@ from app.cricket.models import (
     CricketWicketFielder,
 )
 from app.cricket.scorecard import DeliveryRow, WicketRow
+from app.cricket.stats import format_condition
 from app.shared.models import DataSource, Person, Team, Venue
 
 
@@ -36,7 +37,7 @@ def list_matches(
 ) -> tuple[Sequence[CricketMatch], int]:
     stmt = select(CricketMatch)
     if f.match_type:
-        stmt = stmt.where(CricketMatch.match_type == f.match_type)
+        stmt = stmt.where(format_condition(f.match_type))
     if f.gender:
         stmt = stmt.where(CricketMatch.gender == f.gender)
     if f.team_id is not None:
@@ -184,7 +185,7 @@ def list_seasons(db: Session, match_type: str | None, gender: str | None) -> lis
     """Distinct seasons that have matches, newest first ("2024" and "2023/24" both sort fine)."""
     stmt = select(CricketMatch.season).distinct()
     if match_type:
-        stmt = stmt.where(CricketMatch.match_type == match_type)
+        stmt = stmt.where(format_condition(match_type))
     if gender:
         stmt = stmt.where(CricketMatch.gender == gender)
     return list(db.scalars(stmt.order_by(CricketMatch.season.desc())))

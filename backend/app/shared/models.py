@@ -9,7 +9,7 @@ import enum
 from datetime import datetime
 
 from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, UniqueConstraint, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
 
@@ -52,7 +52,27 @@ class Person(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     data_source_id: Mapped[int] = mapped_column(ForeignKey("data_source.id"))
     external_id: Mapped[str] = mapped_column(String(50))
+    # The name used in scorecards and lineups: "RG Sharma", "Lionel Messi".
     name: Mapped[str] = mapped_column(String(200), index=True)
+    # Never shared by two people of one source ("Rohit Sharma (2)"); from Cricsheet's register.
+    unique_name: Mapped[str | None] = mapped_column(String(200))
+    # Full or registered name when it differs from `name` ("Lionel Andrés Messi Cuccittini").
+    full_name: Mapped[str | None] = mapped_column(String(200))
+    country: Mapped[str | None] = mapped_column(String(100))
+    aliases: Mapped[list["PersonAlias"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, lazy="raise"
+    )
+
+
+class PersonAlias(Base):
+    """Other names a person is known by, so searches find them ("Rohit Sharma" -> RG Sharma)."""
+
+    __tablename__ = "person_alias"
+
+    person_id: Mapped[int] = mapped_column(
+        ForeignKey("person.id", ondelete="CASCADE"), primary_key=True
+    )
+    alias: Mapped[str] = mapped_column(String(200), primary_key=True, index=True)
 
 
 class Team(Base):

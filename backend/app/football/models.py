@@ -172,3 +172,37 @@ class FootballPass(Base):
     is_cross: Mapped[bool] = mapped_column(Boolean, default=False)
     is_shot_assist: Mapped[bool] = mapped_column(Boolean, default=False)
     is_goal_assist: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class FootballPlayerMatch(Base):
+    """One row per player per match: the summary every player statistic is read from
+    (definitions in app/football/player_stats.py). Rebuilt whenever the match is imported."""
+
+    __tablename__ = "fb_player_match"
+
+    match_id: Mapped[int] = mapped_column(
+        ForeignKey("fb_match.id", ondelete="CASCADE"), primary_key=True
+    )
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"), primary_key=True, index=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("team.id"), index=True)
+    started: Mapped[bool] = mapped_column(Boolean)
+    minutes: Mapped[int | None] = mapped_column(SmallInteger)  # null: did not play
+    goals: Mapped[int] = mapped_column(SmallInteger)
+    penalty_goals: Mapped[int] = mapped_column(SmallInteger)
+    own_goals: Mapped[int] = mapped_column(SmallInteger)
+    shots: Mapped[int] = mapped_column(SmallInteger)
+    shots_on_target: Mapped[int] = mapped_column(SmallInteger)
+    xg: Mapped[float] = mapped_column(Float)
+    npxg: Mapped[float] = mapped_column(Float)
+    assists: Mapped[int] = mapped_column(SmallInteger)
+    key_passes: Mapped[int] = mapped_column(SmallInteger)
+    passes: Mapped[int] = mapped_column(SmallInteger)
+    passes_completed: Mapped[int] = mapped_column(SmallInteger)
+    crosses: Mapped[int] = mapped_column(SmallInteger)
+    dribbles: Mapped[int] = mapped_column(SmallInteger)
+    dribbles_completed: Mapped[int] = mapped_column(SmallInteger)
+    tackles: Mapped[int] = mapped_column(SmallInteger)
+    tackles_won: Mapped[int] = mapped_column(SmallInteger)
+    interceptions: Mapped[int] = mapped_column(SmallInteger)
+    yellow_cards: Mapped[int] = mapped_column(SmallInteger)
+    red_cards: Mapped[int] = mapped_column(SmallInteger)

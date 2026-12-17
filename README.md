@@ -18,8 +18,14 @@ ML-based statistical estimates and an AI analytics assistant.
 | M3 Frontend shell + cricket match list & scorecard pages | done |
 | M5 Cricket analytics: players, leaderboards, comparisons, head-to-head, charts | done |
 | M5b Cricket teams, venues, partnerships & fall of wickets | done |
-| M6 (cricket) T20 predictions: projected total & chase win probability | done (in review) |
-| M4 Football ingestion (StatsBomb) + endpoints + pages | done |
+| M6 (cricket) T20 predictions: projected total & chase win probability | done |
+| M4 Football ingestion (StatsBomb) + match pages | done |
+| M4b Football players, leaderboards, comparison, teams, tournaments; cricket names, T20I & fielding | done |
+
+## Quick start (after the one-time setup below)
+Open Docker Desktop, then in PowerShell from the repo folder run `.\start.ps1`.
+It starts the database, the API (http://localhost:8000/docs) and the website
+(http://localhost:5173) and opens the browser. Close the two new windows to stop.
 
 ## Backend — local setup (Windows, Git Bash)
 Requires Python 3.12–3.13 (3.15 is too new for some dependencies).
@@ -61,6 +67,12 @@ Download a JSON zip from https://cricsheet.org/downloads/ into `data/raw/` (giti
 
 Re-running is safe: unchanged matches are skipped, corrected ones (higher `meta.revision`) replaced.
 
+Then add Cricsheet's player register (unique names and other names, so "Rohit Sharma" finds RG Sharma):
+
+```bash
+.venv/Scripts/python -m app.cricket.ingest.register          # downloads people.csv & names.csv
+```
+
 ## Importing football data
 StatsBomb Open Data is free but under its own user agreement (see `docs/data-sources.md`):
 register at https://www.statsbomb.com/resource-centre first, and never commit the files.
@@ -72,6 +84,7 @@ register at https://www.statsbomb.com/resource-centre first, and never commit th
 ```
 
 Files go to `data/raw/statsbomb/` (gitignored); downloads resume, and re-imports skip unchanged matches.
+After upgrading MatchIQ, add `--force` to rebuild every match with the new code.
 Each match's score is recomputed from its events and the match is rejected if they disagree.
 
 ## Checks (same as CI)
@@ -109,6 +122,11 @@ Each match's score is recomputed from its events and the match is rejected if th
 - `GET /api/v1/football/matches` — filters: `competition_id`, `season_id`, `team_id`, `gender`; paginated
 - `GET /api/v1/football/matches/{id}` — result, team stats (xG, shots, passes, possession…), goals, lineups
 - `GET /api/v1/football/matches/{id}/shots` — shots with location and xG (shot map, xG timeline)
-- `GET /api/v1/football/teams?gender=&q=`
+- `GET /api/v1/football/teams?gender=&q=` and `GET /api/v1/football/teams/{id}?season_id=` — record, xG for/against, matches, top players
+- `GET /api/v1/football/players?q=` — search by known or full name
+- `GET /api/v1/football/players/{id}` and `/players/{id}/shots` — totals, per-90, by competition, matches; shot map (filters: `competition_id`, `season_id`, `team_id`)
+- `GET /api/v1/football/leaders?sort=&min_minutes=` — goals, assists, xG, per-90 rates… (same filters)
+- `GET /api/v1/football/seasons/{id}` — tournament: group tables, knockout rounds, top players
+- Cricket: `match_type=T20I` for T20 internationals (`T20` = all T20s); player profiles include `fielding`; search matches other names
 
 All errors use `application/problem+json` (RFC 7807).

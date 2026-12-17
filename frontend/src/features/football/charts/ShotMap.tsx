@@ -11,7 +11,9 @@ const H = 80
 interface Props {
   shots: ShotEntry[]
   home: TeamRef
-  away: TeamRef
+  /** Leave out for one player's or one team's shots: all drawn attacking left to right. */
+  away?: TeamRef
+  title?: string
 }
 
 /** Area proportional to xG (radius ∝ √xG), with a floor so tiny chances stay visible. */
@@ -37,10 +39,13 @@ function PitchLines() {
   )
 }
 
-export function ShotMap({ shots, home, away }: Props) {
-  const color = (s: ShotEntry) => seriesColor(s.team.id === home.id ? 0 : 1)
+export function ShotMap({ shots, home, away, title = 'Shot map' }: Props) {
+  const color = (s: ShotEntry) => seriesColor(!away || s.team.id === home.id ? 0 : 1)
   // Home attacks right as recorded; away shots are rotated to attack left.
-  const position = (s: ShotEntry) => (s.team.id === home.id ? { cx: s.x, cy: s.y } : { cx: W - s.x, cy: H - s.y })
+  const position = (s: ShotEntry) =>
+    !away || s.team.id === home.id ? { cx: s.x, cy: s.y } : { cx: W - s.x, cy: H - s.y }
+  // Stable keys even when two shots share a minute and spot (possible across matches).
+  const keyOf = new Map(shots.map((s, i) => [s, i]))
   // Draw big chances first so small dots stay on top and hoverable.
   const ordered = [...shots].sort((a, b) => b.xg - a.xg)
   const label = (s: ShotEntry) =>
@@ -57,13 +62,21 @@ export function ShotMap({ shots, home, away }: Props) {
 
   return (
     <ChartPanel
-      title="Shot map"
-      description={`${home.name} attack left to right, ${away.name} right to left. Dot size shows xG; filled dots are goals.`}
-      legend={[
-        { label: home.name, color: seriesColor(0) },
-        { label: away.name, color: seriesColor(1) },
-      ]}
-      table={<DataTable caption="Every shot" columns={columns} rows={shots} rowKey={(s) => `${s.period}-${s.minute}-${s.second}-${s.x}-${s.y}`} />}
+      title={title}
+      description={
+        away
+          ? `${home.name} attack left to right, ${away.name} right to left. Dot size shows xG; filled dots are goals.`
+          : `All shots drawn attacking left to right. Dot size shows xG; filled dots are goals.`
+      }
+      legend={
+        away
+          ? [
+              { label: home.name, color: seriesColor(0) },
+              { label: away.name, color: seriesColor(1) },
+            ]
+          : undefined
+      }
+      table={<DataTable caption="Every shot" columns={columns} rows={shots} rowKey={(s) => String(keyOf.get(s))} />}
     >
       <svg viewBox={`-3 -3 ${W + 6} ${H + 6}`} className="w-full" role="img" aria-label={`Shot map: ${shots.length} shots`}>
         <rect x={-3} y={-3} width={W + 6} height={H + 6} fill={SURFACE} />
@@ -72,7 +85,7 @@ export function ShotMap({ shots, home, away }: Props) {
           const { cx, cy } = position(s)
           return (
             <circle
-              key={`${s.period}-${s.minute}-${s.second}-${s.x}-${s.y}`}
+              key={keyOf.get(s)}
               cx={cx}
               cy={cy}
               r={radius(s.xg)}

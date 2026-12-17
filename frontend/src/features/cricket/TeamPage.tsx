@@ -7,7 +7,7 @@ import { type Column, DataTable } from '../../components/DataTable'
 import { EmptyState, ErrorState, Loading } from '../../components/Feedback'
 import { Select } from '../../components/Select'
 import { SourceBadge } from '../../components/SourceBadge'
-import { formatDate, formatDateRange, formatNumber, GENDER_LABEL } from '../../lib/format'
+import { formatDate, formatDateRange, formatNumber, GENDER_LABEL, matchFormat } from '../../lib/format'
 import { FORMAT_OPTIONS } from '../../lib/options'
 import { TopPlayers } from './TopPlayers'
 
@@ -148,7 +148,7 @@ function TeamView({ id }: { id: number }) {
                         <span className="block text-sm text-emerald-700">{m.outcome.summary}</span>
                         <span className="text-xs text-slate-500">
                           {m.teams.map((x) => x.name).join(' vs ')} · {formatDateRange(m.start_date, m.end_date)} ·{' '}
-                          {m.match_type}
+                          {matchFormat(m)}
                         </span>
                       </Link>
                     </li>
