@@ -14,14 +14,25 @@ from typing import Any, Literal
 from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import Session
 
-from app.football.ingest.schema import CompetitionSeason, Event, Match, TeamLineup
+from app.football.ingest.schema import (
+    CompetitionSeason,
+    Event,
+    Frame360,
+    Manager,
+    Match,
+    TeamLineup,
+)
 from app.football.models import (
+    FootballCard,
     FootballCompetition,
     FootballEvent,
+    FootballFrame360,
     FootballLineupPlayer,
     FootballMatch,
+    FootballMatchManager,
     FootballPass,
     FootballPlayerMatch,
+    FootballPositionSpell,
     FootballSeason,
     FootballShot,
 )
@@ -141,7 +152,25 @@ class Resolver:
         self._people[external_id] = row.id
         return row.id
 
-    def team(self, name: str, gender: str) -> int:
+    def manager(self, m: Manager) -> int:
+        """Managers are people too, keyed "manager-<id>" (StatsBomb numbers them apart
+        from players)."""
+        external_id = f"manager-{m.id}"
+        row = self.db.scalars(
+            select(Person).where(
+                Person.data_source_id == self.source.id, Person.external_id == external_id
+            )
+        ).one_or_none()
+        if row is None:
+            row = Person(data_source_id=self.source.id, external_id=external_id, name="")
+            self.db.add(row)
+        row.name = m.display_name
+        row.full_name = m.name if m.name != m.display_name else None
+        row.country = m.country.name if m.country else row.country
+        self.db.flush()
+        return row.id
+
+    def team(self, name: str, gender: str, country: str | None = None) -> int:
         key = (name, gender)
         if key not in self._teams:
             row = self.db.scalars(
@@ -152,11 +181,13 @@ class Resolver:
             if row is None:
                 row = Team(sport="football", name=name, gender=gender)
                 self.db.add(row)
-                self.db.flush()
+            if country and row.country != country:
+                row.country = country
+            self.db.flush()
             self._teams[key] = row.id
         return self._teams[key]
 
-    def venue(self, external_id: int, name: str) -> int:
+    def venue(self, external_id: int, name: str, country: str | None = None) -> int:
         if external_id not in self._venues:
             row = self.db.scalars(
                 select(Venue).where(
@@ -171,7 +202,9 @@ class Resolver:
                     city=None,
                 )
                 self.db.add(row)
-                self.db.flush()
+            if country and row.country != country:
+                row.country = country
+            self.db.flush()
             self._venues[external_id] = row.id
         return self._venues[external_id]
 
@@ -179,21 +212,25 @@ class Resolver:
 # --------------------------------------------------------------------------- checks
 
 
-def goals_from_events(events: list[Event]) -> tuple[Counter[str], Counter[str]]:
-    """(goals by team name excluding shoot-outs, shoot-out goals by team name)."""
-    goals: Counter[str] = Counter()
-    shootout: Counter[str] = Counter()
+def goals_from_events(events: list[Event]) -> tuple[Counter[int], Counter[int]]:
+    """(goals by StatsBomb team id excluding shoot-outs, shoot-out goals by team id).
+
+    Teams are matched by id, never by name: the files can disagree on names (the match list
+    says "Manchester United W" where the events say "Manchester United", or a club's later
+    name, "SC Delhi", where the events still say "Hyderabad")."""
+    goals: Counter[int] = Counter()
+    shootout: Counter[int] = Counter()
     for e in events:
         if e.type.name == "Shot" and e.shot is not None and e.shot.outcome.name == "Goal":
-            (shootout if e.period == SHOOTOUT else goals)[e.team.name] += 1
+            (shootout if e.period == SHOOTOUT else goals)[e.team.id] += 1
         elif e.type.name == "Own Goal For" and e.period != SHOOTOUT:
-            goals[e.team.name] += 1  # "For" belongs to the team that benefits
+            goals[e.team.id] += 1  # "For" belongs to the team that benefits
     return goals, shootout
 
 
 def check_score(match: Match, events: list[Event]) -> None:
     goals, _ = goals_from_events(events)
-    home, away = goals[match.home_team.name], goals[match.away_team.name]
+    home, away = goals[match.home_team.id], goals[match.away_team.id]
     if (home, away) != (match.home_score, match.away_score):
         raise ValueError(
             f"events add up to {home}-{away} but the official score is "
@@ -279,6 +316,17 @@ def _outcome_and_end(e: Event) -> tuple[str | None, list[float] | None]:
     return None, None
 
 
+def _formations(events: list[Event]) -> dict[int, str]:
+    """StatsBomb team id -> starting formation ("433"), from the Starting XI events."""
+    out: dict[int, str] = {}
+    for e in events:
+        if e.type.name == "Starting XI":
+            tactics = e.details.get("tactics")
+            if isinstance(tactics, dict) and tactics.get("formation") is not None:
+                out[e.team.id] = str(tactics["formation"])
+    return out
+
+
 def load_match(
     db: Session,
     r: Resolver,
@@ -286,6 +334,7 @@ def load_match(
     match: Match,
     lineups: list[TeamLineup],
     events: list[Event],
+    frames: list[Frame360] | None = None,
     *,
     force: bool = False,
 ) -> Result:
@@ -295,15 +344,25 @@ def load_match(
             FootballMatch.external_id == str(match.match_id),
         )
     ).one_or_none()
-    if existing is not None and existing.source_updated == match.last_updated and not force:
+    has_360 = bool(frames)
+    if (
+        existing is not None
+        and existing.source_updated == match.last_updated
+        and existing.has_360 == has_360
+        and not force
+    ):
         return "unchanged"
     check_score(match, events)  # raises before anything is written
 
     gender = match.home_team.gender or cs.competition_gender
-    team_ids = {t.name: r.team(t.name, gender) for t in (match.home_team, match.away_team)}
+    # StatsBomb team id -> our team id. Names come from the match list (see goals_from_events).
+    team_ids = {
+        t.id: r.team(t.name, gender, t.country.name if t.country else None)
+        for t in (match.home_team, match.away_team)
+    }
     for lineup in lineups:
-        if lineup.team_name not in team_ids:
-            raise ValueError(f"lineup for unknown team {lineup.team_name!r}")
+        if lineup.team_id not in team_ids:
+            raise ValueError(f"lineup for unknown team {lineup.team_name!r} ({lineup.team_id})")
 
     result: Result = "inserted"
     if existing is not None:
@@ -313,6 +372,8 @@ def load_match(
 
     _, shootout = goals_from_events(events)
     had_shootout = any(e.period == SHOOTOUT for e in events)
+    formations = _formations(events)
+    stadium, referee, meta = match.stadium, match.referee, match.metadata
     fm = FootballMatch(
         data_source_id=r.source.id,
         external_id=str(match.match_id),
@@ -322,15 +383,26 @@ def load_match(
         kick_off=match.kick_off,
         stage=match.competition_stage.name if match.competition_stage else None,
         match_week=match.match_week,
-        home_team_id=team_ids[match.home_team.name],
-        away_team_id=team_ids[match.away_team.name],
+        home_team_id=team_ids[match.home_team.id],
+        away_team_id=team_ids[match.away_team.id],
         home_score=match.home_score,
         away_score=match.away_score,
-        home_penalties=shootout[match.home_team.name] if had_shootout else None,
-        away_penalties=shootout[match.away_team.name] if had_shootout else None,
-        venue_id=r.venue(match.stadium.id, match.stadium.name) if match.stadium else None,
-        referee=match.referee.name if match.referee else None,
-        data_version=match.metadata.data_version if match.metadata else None,
+        home_penalties=shootout[match.home_team.id] if had_shootout else None,
+        away_penalties=shootout[match.away_team.id] if had_shootout else None,
+        venue_id=r.venue(
+            stadium.id, stadium.name, stadium.country.name if stadium.country else None
+        )
+        if stadium
+        else None,
+        referee=referee.name if referee else None,
+        referee_country=referee.country.name if referee and referee.country else None,
+        data_version=meta.data_version if meta else None,
+        shot_fidelity_version=meta.shot_fidelity_version if meta else None,
+        xy_fidelity_version=meta.xy_fidelity_version if meta else None,
+        group_name=match.home_team.group or match.away_team.group,
+        home_formation=formations.get(match.home_team.id),
+        away_formation=formations.get(match.away_team.id),
+        has_360=has_360,
     )
     db.add(fm)
     db.flush()
@@ -350,7 +422,7 @@ def load_match(
                         full_name=p.player_name,
                         country=p.country.name if p.country else None,
                     ),
-                    "team_id": team_ids[lineup.team_name],
+                    "team_id": team_ids[lineup.team_id],
                     "jersey_number": p.jersey_number,
                     "started": bool(p.positions) and p.positions[0].start_reason == "Starting XI",
                     "position": p.positions[0].position if p.positions else None,
@@ -360,12 +432,60 @@ def load_match(
     if lineup_rows:
         db.execute(insert(FootballLineupPlayer), lineup_rows)
 
+    spell_rows: list[dict[str, Any]] = []
+    card_rows: list[dict[str, Any]] = []
+    for lineup in lineups:
+        for p in lineup.lineup:
+            pid = r.person(p.player_id, p.display_name)
+            for seq, sp in enumerate(p.positions, start=1):
+                spell_rows.append(
+                    {
+                        "match_id": fm.id,
+                        "person_id": pid,
+                        "seq": seq,
+                        "position": sp.position,
+                        "from_clock": sp.from_,
+                        "to_clock": sp.to,
+                        "from_period": sp.from_period,
+                        "to_period": sp.to_period,
+                        "start_reason": sp.start_reason,
+                        "end_reason": sp.end_reason,
+                    }
+                )
+            for seq, c in enumerate(p.cards, start=1):
+                card_rows.append(
+                    {
+                        "match_id": fm.id,
+                        "person_id": pid,
+                        "seq": seq,
+                        "team_id": team_ids[lineup.team_id],
+                        "card_type": c.card_type,
+                        "reason": c.reason,
+                        "period": c.period,
+                        "clock": c.time,
+                    }
+                )
+    if spell_rows:
+        db.execute(insert(FootballPositionSpell), spell_rows)
+    if card_rows:
+        db.execute(insert(FootballCard), card_rows)
+    manager_rows = {
+        (fm.id, r.manager(m)): team_ids[t.id]
+        for t in (match.home_team, match.away_team)
+        for m in t.managers
+    }
+    if manager_rows:
+        db.execute(
+            insert(FootballMatchManager),
+            [{"match_id": m, "person_id": p, "team_id": t} for (m, p), t in manager_rows.items()],
+        )
+
     event_rows: list[dict[str, Any]] = []
     shot_rows: list[dict[str, Any]] = []
     pass_rows: list[dict[str, Any]] = []
     for e in events:
-        team_id = team_ids.get(e.team.name)
-        possession_team_id = team_ids.get(e.possession_team.name)
+        team_id = team_ids.get(e.team.id)
+        possession_team_id = team_ids.get(e.possession_team.id)
         if team_id is None or possession_team_id is None:
             raise ValueError(f"event {e.id} names a team that is not in the match")
         outcome, end = _outcome_and_end(e)
@@ -390,6 +510,7 @@ def load_match(
                 "outcome": outcome,
                 "under_pressure": e.under_pressure,
                 "duration": e.duration,
+                "details": e.details or None,
             }
         )
         if e.shot is not None:
@@ -434,6 +555,27 @@ def load_match(
         db.execute(insert(FootballShot), shot_rows)
     if pass_rows:
         db.execute(insert(FootballPass), pass_rows)
+    if frames:
+        idx_of = {e.id: e.index for e in events}
+        frame_rows = [
+            {
+                "match_id": fm.id,
+                "idx": idx_of[f.event_uuid],
+                "visible_area": [round(v, 2) for v in f.visible_area],
+                "players": [
+                    [
+                        round(p.location[0], 2),
+                        round(p.location[1], 2),
+                        p.teammate + 2 * p.actor + 4 * p.keeper,
+                    ]
+                    for p in f.freeze_frame
+                ],
+            }
+            for f in frames
+            if f.event_uuid in idx_of  # frames for events the source no longer lists
+        ]
+        if frame_rows:
+            db.execute(insert(FootballFrame360), frame_rows)
 
     lines = player_match_lines(lineups, events)
     player_rows = []
@@ -444,7 +586,7 @@ def load_match(
                 {
                     "match_id": fm.id,
                     "person_id": r.person(p.player_id, p.display_name),
-                    "team_id": team_ids[lineup.team_name],
+                    "team_id": team_ids[lineup.team_id],
                     "started": bool(p.positions) and p.positions[0].start_reason == "Starting XI",
                     "minutes": minutes_played(spells, last_period),
                     **lines.get(p.player_id, PlayerLine()).as_dict(),

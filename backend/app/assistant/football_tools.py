@@ -88,7 +88,9 @@ def _tournament(db: Session, a: SeasonArgs) -> Any:
         "matches": t.matches,
         "goals": t.goals,
         "goals_per_match": t.goals_per_match,
-        "groups": {
+        "complete": t.complete,
+        "coverage_note": t.coverage_note,
+        "tables": {
             g.name: [
                 f"{r.position}. {r.team.name} P{r.played} W{r.won} D{r.drawn} L{r.lost} "
                 f"GF{r.goals_for} GA{r.goals_against} Pts{r.points}"
@@ -96,8 +98,8 @@ def _tournament(db: Session, a: SeasonArgs) -> Any:
             ]
             for g in t.groups
         },
-        "group_ranking_note": "Points, goal difference, goals scored; no further tie-breakers. "
-        "Groups are numbered in order of their first match (StatsBomb has no group letters).",
+        "table_ranking_note": "Points, goal difference, goals scored; no further tie-breakers. "
+        "Groups are lettered where StatsBomb gives letters, otherwise numbered by first match.",
         "knockout": {r.stage: [score(m) for m in r.matches] for r in t.knockout},
         "top_scorers": top(t.top_scorers),
         "top_assists": top(t.top_assists),

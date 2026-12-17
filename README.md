@@ -22,6 +22,7 @@ ML-based statistical estimates and an AI analytics assistant.
 | M4 Football ingestion (StatsBomb) + match pages | done |
 | M4b Football players, leaderboards, comparison, teams, tournaments; cricket names, T20I & fielding | done |
 | M7 AI assistant ("Ask MatchIQ", Claude API with read-only statistics tools) | done |
+| M4c Football: every StatsBomb detail (all events, managers, formations, 360), all 80 seasons, league tables | done |
 
 ## Quick start (after the one-time setup below)
 Open Docker Desktop, then double-click `start.cmd` in the repo folder (or run `.\start.cmd` in a terminal).
@@ -81,10 +82,13 @@ register at https://www.statsbomb.com/resource-centre first, and never commit th
 ```bash
 .venv/Scripts/python -m app.football.ingest list                                # competitions & season ids
 .venv/Scripts/python -m app.football.ingest download --season 43/106 --season 55/282
+.venv/Scripts/python -m app.football.ingest download --all                      # every season, ~16 GB
 .venv/Scripts/python -m app.football.ingest import                              # everything downloaded
 ```
 
-Files go to `data/raw/statsbomb/` (gitignored); downloads resume, and re-imports skip unchanged matches.
+Files go to `data/raw/statsbomb/` (gitignored); downloads resume (run again to retry failed files),
+and re-imports skip unchanged matches. 360 files are downloaded for the matches that have them.
+Importing all 80 seasons takes a few hours.
 After upgrading MatchIQ, add `--force` to rebuild every match with the new code.
 Each match's score is recomputed from its events and the match is rejected if they disagree.
 
@@ -124,15 +128,17 @@ Sign in on this computer with `ant auth login`, or put `ANTHROPIC_API_KEY=...` i
 - `GET /api/v1/cricket/predictions/chase?target=&runs=&balls=&wickets=&gender=`
 - `GET /api/v1/cricket/matches/{id}/predictions` — over-by-over replay for eligible T20 matches
 
-- `GET /api/v1/football/competitions` — competitions and seasons with match counts
+- `GET /api/v1/football/competitions` — competitions and seasons with match counts and whether each season is complete
 - `GET /api/v1/football/matches` — filters: `competition_id`, `season_id`, `team_id`, `gender`; paginated
-- `GET /api/v1/football/matches/{id}` — result, team stats (xG, shots, passes, possession…), goals, lineups
-- `GET /api/v1/football/matches/{id}/shots` — shots with location and xG (shot map, xG timeline)
+- `GET /api/v1/football/matches/{id}` — result, managers, formations, referee, team stats, timeline (goals, cards, substitutions), lineups with every position change and card
+- `GET /api/v1/football/matches/{id}/shots` — shots with location, xG and freeze frame (shot map, xG timeline)
+- `GET /api/v1/football/matches/{id}/events?type=&team_id=&period=` — every event with all its StatsBomb fields; paginated (event explorer, can be turned off)
+- `GET /api/v1/football/matches/{id}/events/{idx}/360` — StatsBomb 360 frame: visible area and player positions
 - `GET /api/v1/football/teams?gender=&q=` and `GET /api/v1/football/teams/{id}?season_id=` — record, xG for/against, matches, top players
 - `GET /api/v1/football/players?q=` — search by known or full name
 - `GET /api/v1/football/players/{id}` and `/players/{id}/shots` — totals, per-90, by competition, matches; shot map (filters: `competition_id`, `season_id`, `team_id`)
 - `GET /api/v1/football/leaders?sort=&min_minutes=` — goals, assists, xG, per-90 rates… (same filters)
-- `GET /api/v1/football/seasons/{id}` — tournament: group tables, knockout rounds, top players
+- `GET /api/v1/football/seasons/{id}` — tournament or league: tables, knockout rounds, top players, whether the season is complete
 - `POST /api/v1/assistant/chat` — AI assistant; body `{"messages": [{"role": "user", "content": "..."}]}`, answer streamed as server-sent events; `GET /api/v1/assistant/status`
 - Cricket: `match_type=T20I` for T20 internationals (`T20` = all T20s); player profiles include `fielding`; search matches other names
 

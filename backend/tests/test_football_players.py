@@ -245,7 +245,9 @@ def test_season_overview(client: TestClient, db: Session) -> None:
     assert [(k["stage"], len(k["matches"])) for k in body["knockout"]] == [("Final", 1)]
     assert {r["player"]["name"] for r in body["top_scorers"]} == {"Nine", "A10"}
     assert body["top_assists"][0]["player"]["name"] == "A1"
-    assert body["competition"]["seasons"] == [{"id": season_id, "name": "2030", "matches": 1}]
+    assert body["competition"]["seasons"] == [
+        {"id": season_id, "name": "2030", "matches": 1, "complete": False}
+    ]
     assert client.get(f"{API}/seasons/999999").status_code == 404
 
 

@@ -13,6 +13,9 @@ export function SeasonPage() {
   if (season.isPending) return <Loading label="Loading tournament…" />
   if (season.isError) return <ErrorState error={season.error} onRetry={() => void season.refetch()} />
   const s = season.data
+  const isGroup = (t: SeasonOverview['groups'][number]) => t.stage.toLowerCase().includes('group')
+  const groupTables = s.groups.filter(isGroup)
+  const leagueTables = s.groups.filter((t) => !isGroup(t))
   return (
     <div className="space-y-8">
       <header className="space-y-2">
@@ -31,6 +34,11 @@ export function SeasonPage() {
           <Stat label="Goals" value={s.goals} />
           <Stat label="Goals per match" value={s.goals_per_match ?? '–'} />
         </dl>
+        {!s.complete && s.coverage_note && (
+          <p role="note" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {s.coverage_note} Totals, tables and leaders below cover only these matches.
+          </p>
+        )}
       </header>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -44,8 +52,9 @@ export function SeasonPage() {
         </Link>
       </p>
 
+      {leagueTables.length > 0 && <Tables title="League table" tables={leagueTables} />}
       {s.knockout.length > 0 && <Knockout rounds={s.knockout} />}
-      {s.groups.length > 0 && <Groups season={s} />}
+      {groupTables.length > 0 && <Tables title="Group stage" tables={groupTables} />}
 
       <StatsBombCredit source={s.source} />
     </div>
@@ -98,17 +107,19 @@ function MatchLine({ match: m }: { match: FootballMatchSummary }) {
   )
 }
 
-function Groups({ season }: { season: SeasonOverview }) {
+function Tables({ title, tables }: { title: string; tables: SeasonOverview['groups'] }) {
+  const id = title.toLowerCase().replace(/\W+/g, '-')
+  const numbered = tables.some((t) => /^Group \d+$/.test(t.name))
   return (
-    <section aria-labelledby="groups-h" className="space-y-3">
-      <h2 id="groups-h" className="text-lg font-semibold">Group stage</h2>
+    <section aria-labelledby={id} className="space-y-3">
+      <h2 id={id} className="text-lg font-semibold">{title}</h2>
       <p className="text-xs text-slate-500">
         3 points for a win, 1 for a draw; ranked by points, goal difference, then goals scored.
-        Official tie-breakers beyond that (head-to-head, fair play) are not applied. StatsBomb does
-        not name groups, so they are numbered in order of their first match.
+        Official tie-breakers beyond that (head-to-head, fair play, deductions) are not applied.
+        {numbered && ' StatsBomb does not name every group here, so they are numbered in order of their first match.'}
       </p>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {season.groups.map((g) => (
+      <div className={tables.length > 1 ? 'grid gap-4 lg:grid-cols-2' : undefined}>
+        {tables.map((g) => (
           <GroupTableView key={g.name} name={g.name} rows={g.standings} />
         ))}
       </div>

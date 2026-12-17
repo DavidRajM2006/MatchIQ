@@ -85,6 +85,7 @@ class Team(Base):
     sport: Mapped[str] = mapped_column(String(20))  # "cricket" | "football"
     name: Mapped[str] = mapped_column(String(200))
     gender: Mapped[str] = mapped_column(String(20))
+    country: Mapped[str | None] = mapped_column(String(100))  # clubs' country, if known
 
 
 class Venue(Base):
@@ -96,3 +97,4 @@ class Venue(Base):
     external_id: Mapped[str] = mapped_column(String(50))
     name: Mapped[str] = mapped_column(String(300))
     city: Mapped[str | None] = mapped_column(String(200))
+    country: Mapped[str | None] = mapped_column(String(100))

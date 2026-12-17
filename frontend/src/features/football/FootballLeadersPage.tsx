@@ -19,11 +19,22 @@ const SORTS = [
   { value: 'tackles_won', label: 'Tackles won', digits: 0 },
   { value: 'interceptions', label: 'Interceptions', digits: 0 },
   { value: 'passes_completed', label: 'Passes completed', digits: 0 },
+  { value: 'through_balls', label: 'Through balls', digits: 0 },
+  { value: 'carries', label: 'Carries', digits: 0 },
+  { value: 'pressures', label: 'Pressures', digits: 0 },
+  { value: 'ball_recoveries', label: 'Ball recoveries', digits: 0 },
+  { value: 'clearances', label: 'Clearances', digits: 0 },
+  { value: 'blocks', label: 'Blocks', digits: 0 },
+  { value: 'aerials_won', label: 'Aerial duels won', digits: 0 },
+  { value: 'fouls_won', label: 'Fouls won', digits: 0 },
+  { value: 'saves', label: 'Goalkeeper saves', digits: 0 },
   { value: 'goals_per90', label: 'Goals per 90', digits: 2 },
   { value: 'assists_per90', label: 'Assists per 90', digits: 2 },
   { value: 'xg_per90', label: 'xG per 90', digits: 2 },
   { value: 'npxg_per90', label: 'Non-penalty xG per 90', digits: 2 },
   { value: 'key_passes_per90', label: 'Key passes per 90', digits: 2 },
+  { value: 'pressures_per90', label: 'Pressures per 90', digits: 2 },
+  { value: 'ball_recoveries_per90', label: 'Ball recoveries per 90', digits: 2 },
 ]
 
 const MINUTES = [

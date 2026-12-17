@@ -13,6 +13,9 @@ Passes: home 2 (1 complete), away 2 (both complete).
 Minutes (scheduled clock, stoppage not counted): starters 90, H11 60, H12 30.
 Also: H4 wins a tackle, H10 completes a dribble, A5 intercepts, A4 is booked.
 H9's full name is "H9" but he is known as "Nine" (nickname), from "Homeland".
+Detail: Home FC (from Homeland) play 4-3-3 under manager "Boss H" ("The Boss"); Away FC
+play 4-4-2 under "Boss A". The referee is from Refland, the stadium in Homeland. H9's goal
+has a freeze frame (the keeper A1 and defender A5); frames() gives 360 frames for two events.
 """
 
 import copy
@@ -47,16 +50,36 @@ def match(**overrides: Any) -> dict[str, Any]:
         "kick_off": "18:00:00.000",
         "competition": {"competition_id": 900, "competition_name": "Invented Cup"},
         "season": {"season_id": 901, "season_name": "2030"},
-        "home_team": {"home_team_id": 1, "home_team_name": "Home FC", "home_team_gender": "male"},
-        "away_team": {"away_team_id": 2, "away_team_name": "Away FC", "away_team_gender": "male"},
+        "home_team": {
+            "home_team_id": 1,
+            "home_team_name": "Home FC",
+            "home_team_gender": "male",
+            "home_team_group": None,
+            "country": {"id": 1, "name": "Homeland"},
+            "managers": [
+                {
+                    "id": 31,
+                    "name": "Boss Home Full",
+                    "nickname": "Boss H",
+                    "dob": "1970-01-01",
+                    "country": {"id": 1, "name": "Homeland"},
+                }
+            ],
+        },
+        "away_team": {
+            "away_team_id": 2,
+            "away_team_name": "Away FC",
+            "away_team_gender": "male",
+            "managers": [{"id": 32, "name": "Boss A", "nickname": None, "country": None}],
+        },
         "home_score": 2,
         "away_score": 1,
         "last_updated": "2030-06-02T10:00:00.000",
         "match_week": 1,
         "competition_stage": {"id": 1, "name": "Final"},
-        "stadium": {"id": 77, "name": "Invented Arena"},
-        "referee": {"id": 5, "name": "A Referee"},
-        "metadata": {"data_version": "1.1.0"},
+        "stadium": {"id": 77, "name": "Invented Arena", "country": {"id": 1, "name": "Homeland"}},
+        "referee": {"id": 5, "name": "A Referee", "country": {"id": 9, "name": "Refland"}},
+        "metadata": {"data_version": "1.1.0", "shot_fidelity_version": "2"},
     }
     m.update(overrides)
     return m
@@ -161,8 +184,8 @@ def _shot(xg: float, outcome: str, **extra: Any) -> dict[str, Any]:
 
 def events(shootout: bool = False, match_id: int = 5001) -> list[dict[str, Any]]:
     e = _Events(match_id)
-    e.add("Starting XI", HOME, 1, 0)
-    e.add("Starting XI", AWAY, 1, 0)
+    e.add("Starting XI", HOME, 1, 0, tactics={"formation": 433, "lineup": []})
+    e.add("Starting XI", AWAY, 1, 0, tactics={"formation": 442, "lineup": []})
     e.add("Half Start", HOME, 1, 0)
     e.add(
         "Pass",
@@ -197,7 +220,25 @@ def events(shootout: bool = False, match_id: int = 5001) -> list[dict[str, Any]]
         10,
         player=_player("H", 9),
         location=[108.0, 40.0],
-        shot=_shot(0.35, "Goal"),
+        shot=_shot(
+            0.35,
+            "Goal",
+            freeze_frame=[
+                {
+                    "location": [119.0, 40.0],
+                    "player": _player("A", 1),
+                    "position": {"id": 1, "name": "Goalkeeper"},
+                    "teammate": False,
+                },
+                {
+                    "location": [112.0, 38.0],
+                    "player": _player("A", 5),
+                    "position": {"id": 3, "name": "Right Center Back"},
+                    "teammate": False,
+                },
+            ],
+        ),
+        position={"id": 23, "name": "Center Forward"},
     )
     e.possession += 1
     e.add(
@@ -325,3 +366,29 @@ def events(shootout: bool = False, match_id: int = 5001) -> list[dict[str, Any]]
             shot=_shot(0.78, "Saved", type={"id": 88, "name": "Penalty"}),
         )
     return copy.deepcopy(e.rows)
+
+
+def event_uuid(idx: int, match_id: int = 5001) -> str:
+    return f"{match_id:08d}-0000-0000-0000-{idx:012d}"
+
+
+def frames() -> list[dict[str, Any]]:
+    """360 frames for events 4 (H1's pass) and 6 (H9's goal), plus one for an unknown event."""
+    return [
+        {
+            "event_uuid": event_uuid(4),
+            "visible_area": [50.0, 0.0, 90.0, 0.0, 90.0, 80.0, 50.0, 80.0, 50.0, 0.0],
+            "freeze_frame": [
+                {"teammate": True, "actor": True, "keeper": False, "location": [60.0, 40.0]},
+                {"teammate": False, "actor": False, "keeper": False, "location": [65.0, 35.5]},
+            ],
+        },
+        {
+            "event_uuid": event_uuid(6),
+            "visible_area": [100.0, 0.0, 120.0, 0.0, 120.0, 80.0, 100.0, 0.0],
+            "freeze_frame": [
+                {"teammate": False, "actor": False, "keeper": True, "location": [119.0, 40.0]},
+            ],
+        },
+        {"event_uuid": "not-an-event", "visible_area": [], "freeze_frame": []},
+    ]

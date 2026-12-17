@@ -3,12 +3,14 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { apiGet } from './client'
 import type {
   FootballCompetition,
+  FootballEventPage,
   FootballLeader,
   FootballMatchDetail,
   FootballMatchPage,
   FootballPlayerProfile,
   FootballPlayerSearchResult,
   FootballTeamProfile,
+  Frame360,
   MatchShots,
   SeasonOverview,
   ShotEntry,
@@ -110,5 +112,31 @@ export function useSeasonOverview(id: number) {
   return useQuery({
     queryKey: ['football', 'season', id],
     queryFn: ({ signal }) => apiGet<SeasonOverview>(`/football/seasons/${id}`, {}, signal),
+  })
+}
+
+export interface FootballEventFilters {
+  type?: string
+  team_id?: number
+  period?: number
+  limit: number
+  offset: number
+}
+
+export function useFootballEvents(matchId: number, filters: FootballEventFilters) {
+  return useQuery({
+    queryKey: ['football', 'events', matchId, filters],
+    queryFn: ({ signal }) =>
+      apiGet<FootballEventPage>(`/football/matches/${matchId}/events`, { ...filters }, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useFootball360(matchId: number, idx: number | undefined) {
+  return useQuery({
+    queryKey: ['football', '360', matchId, idx],
+    queryFn: ({ signal }) => apiGet<Frame360>(`/football/matches/${matchId}/events/${idx}/360`, {}, signal),
+    enabled: idx !== undefined,
+    staleTime: Infinity, // frames never change
   })
 }

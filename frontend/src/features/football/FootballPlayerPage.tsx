@@ -120,11 +120,26 @@ function Totals({ t }: { t: PlayerTotals }) {
         <Tile label="Dribbles" hint="Completed / attempted" value={`${t.dribbles_completed}/${t.dribbles}`} />
         <Tile label="Tackles won" value={`${t.tackles_won}/${t.tackles}`} />
         <Tile label="Cards" hint="Yellow / red" value={`${t.yellow_cards} / ${t.red_cards}`} />
+        <Tile label="Interceptions" value={t.interceptions} />
+        <Tile label="Through balls" value={t.through_balls} />
+        <Tile label="Crosses" value={t.crosses} />
+        <Tile label="Carries" hint="Moving with the ball at the feet" value={t.carries} />
+        <Tile label="Pressures" hint="Closing down an opponent on the ball" value={t.pressures} />
+        <Tile label="Ball recoveries" value={t.ball_recoveries} />
+        <Tile label="Clearances" value={t.clearances} />
+        <Tile label="Blocks" value={t.blocks} />
+        <Tile label="Aerial duels won" value={t.aerials_won} />
+        <Tile label="Fouls" hint="Committed / won" value={`${t.fouls_committed} / ${t.fouls_won}`} />
+        <Tile label="Dispossessed" value={t.dispossessed} />
+        {(t.saves > 0 || t.goals_conceded > 0) && (
+          <Tile label="Saves / conceded" hint="As goalkeeper (StatsBomb goalkeeper events)" value={`${t.saves} / ${t.goals_conceded}`} />
+        )}
       </dl>
       {p90 ? (
         <p className="text-sm text-slate-600">
           <span className="font-medium text-slate-800">Per 90 minutes:</span> {p90.goals} goals · {p90.assists} assists ·{' '}
-          {p90.xg} xG · {p90.npxg} npxG · {p90.shots} shots · {p90.key_passes} key passes
+          {p90.xg} xG · {p90.npxg} npxG · {p90.shots} shots · {p90.key_passes} key passes · {p90.pressures} pressures ·{' '}
+          {p90.ball_recoveries} ball recoveries · {p90.tackles_won} tackles won · {p90.interceptions} interceptions
         </p>
       ) : (
         <p className="text-sm text-slate-500">Per-90 rates appear after 90 minutes played.</p>

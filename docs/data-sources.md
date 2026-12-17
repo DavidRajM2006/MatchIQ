@@ -55,13 +55,29 @@ recorded here when the source is actually imported.
   - The data itself must not be redistributed, edited, sold or given to third parties
     (clause 1.2.1) and not used commercially (1.2.2). So raw files are never committed
     (`data/raw/` is gitignored), test fixtures are **invented** matches in StatsBomb's format
-    (`backend/tests/football_factory.py`), and the API serves derived statistics, not raw event dumps.
+    (`backend/tests/football_factory.py`).
+  - The **event explorer** (`/matches/{id}/events`, `/events/{idx}/360`, shot freeze frames)
+    serves each event's fields as StatsBomb gives them. That is fine for personal,
+    non-commercial use on your own machine, but on a public server it would let anyone copy
+    the dataset, so it can be switched off with `FOOTBALL_EVENT_EXPLORER=false` (the website
+    then hides it). **Turn it off for any public deployment (M9).** Everything else the API
+    serves is derived statistics.
   - The agreement mentions registering at https://www.statsbomb.com/resource-centre (clause 2.2).
     The open-data files themselves are public on GitHub and need no account or Hudl licence
     (the Hudl StatsBomb login is the paid product). No personal details are submitted on the
     owner's behalf.
-  - **Public deployment (M9)** needs a check: the shot-level endpoint returns per-shot locations
-    and xG, which is analysis output, but a public API must not become a way to copy the dataset.
+  - **Public deployment (M9)** needs a check beyond the switch above: the shot-level endpoint
+    returns per-shot locations and xG, which is analysis output, but a public API must not
+    become a way to copy the dataset.
+- Known quirks of the files:
+  - Team names can differ between files for the same team id: the match list says
+    "Manchester United W" or a club's later name ("SC Delhi") where the events and lineups say
+    "Manchester United" or "Hyderabad". The importer matches teams by StatsBomb id and shows
+    the match-list name.
+  - The 360 file for match 3845506 is corrupt at the source (a run of blank space in the
+    middle of the JSON, checked 2026-12-18), so that match is imported without 360 data.
+- Size: all 80 seasons (3,961 matches, 426 with 360 data) are about 16 GB of JSON; the
+  database grows by roughly the same.
 - Import checks: Pydantic validation of every file; each match's goals are recomputed from the
   events (own goals credited to the benefiting team, shoot-out kicks separate) and must equal
   the official score, otherwise the match is rejected. Re-import skips matches whose

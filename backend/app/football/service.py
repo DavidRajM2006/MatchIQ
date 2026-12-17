@@ -10,34 +10,49 @@ Definitions (also in docs/football-statistics.md):
 
 from collections import defaultdict
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.errors import NotFoundError
+from app.football.coverage import season_coverage
 from app.football.models import (
+    FootballCard,
     FootballCompetition,
     FootballEvent,
+    FootballFrame360,
     FootballLineupPlayer,
     FootballMatch,
+    FootballMatchManager,
     FootballPass,
+    FootballPositionSpell,
     FootballSeason,
     FootballShot,
 )
 from app.football.models import FootballPlayerMatch as PM
 from app.football.schemas import (
+    CardRead,
     CompetitionRead,
     CompetitionRef,
+    EventPage,
+    EventRead,
     FootballMatchDetail,
     FootballMatchSummary,
+    Frame360Read,
+    FramePlayerRead,
     GoalEntry,
     LineupEntry,
+    ManagerRead,
     MatchShots,
+    PositionSpellRead,
     SeasonRead,
     SeasonRef,
     ShotEntry,
     TeamLineup,
+    TeamManagers,
     TeamMatchStats,
+    TimelineEntry,
 )
 from app.shared.models import DataSource, Person, Team, Venue
 from app.shared.schemas import PlayerRef, SourceRef, TeamRef, VenueRef
@@ -50,14 +65,24 @@ E, S, P, M = FootballEvent, FootballShot, FootballPass, FootballMatch
 
 def list_competitions(db: Session) -> list[CompetitionRead]:
     rows = db.execute(
-        select(FootballCompetition, FootballSeason, func.count(M.id))
+        select(FootballCompetition, FootballSeason)
         .join(FootballSeason, FootballSeason.competition_id == FootballCompetition.id)
-        .join(M, M.season_id == FootballSeason.id)
-        .group_by(FootballCompetition.id, FootballSeason.id)
+        .where(select(M.id).where(M.season_id == FootballSeason.id).exists())
         .order_by(FootballCompetition.name, FootballSeason.name.desc())
     ).all()
+    by_season: dict[int, list[tuple[int, int, str | None]]] = defaultdict(list)
+    for season_id, home, away, stage in db.execute(
+        select(M.season_id, M.home_team_id, M.away_team_id, M.stage)
+    ):
+        by_season[season_id].append((home, away, stage))
+    team_ids = {t for ms in by_season.values() for h, a, _ in ms for t in (h, a)}
+    names = (
+        {t.id: t.name for t in db.scalars(select(Team).where(Team.id.in_(team_ids)))}
+        if team_ids
+        else {}
+    )
     out: dict[int, CompetitionRead] = {}
-    for comp, season, n in rows:
+    for comp, season in rows:
         entry = out.setdefault(
             comp.id,
             CompetitionRead(
@@ -69,7 +94,15 @@ def list_competitions(db: Session) -> list[CompetitionRead]:
                 seasons=[],
             ),
         )
-        entry.seasons.append(SeasonRead(id=season.id, name=season.name, matches=n))
+        matches = by_season[season.id]
+        entry.seasons.append(
+            SeasonRead(
+                id=season.id,
+                name=season.name,
+                matches=len(matches),
+                complete=season_coverage(matches, names).complete,
+            )
+        )
     return list(out.values())
 
 
@@ -206,6 +239,25 @@ def _team_stats(db: Session, m: FootballMatch, teams: dict[int, Team]) -> list[T
             .group_by(E.team_id)
         )
     }
+    extra_fields = (
+        "dribbles_completed",
+        "tackles_won",
+        "interceptions",
+        "clearances",
+        "pressures",
+        "ball_recoveries",
+        "saves",
+        "yellow_cards",
+        "red_cards",
+    )
+    extras = {
+        row[0]: dict(zip(extra_fields, (int(v or 0) for v in row[1:]), strict=True))
+        for row in db.execute(
+            select(PM.team_id, *[func.sum(getattr(PM, f)) for f in extra_fields])
+            .where(PM.match_id == m.id)
+            .group_by(PM.team_id)
+        )
+    }
     all_passes = sum(p[0] for p in passes.values())
     out = []
     for team_id, goals in ((m.home_team_id, m.home_score), (m.away_team_id, m.away_score)):
@@ -224,6 +276,7 @@ def _team_stats(db: Session, m: FootballMatch, teams: dict[int, Team]) -> list[T
                 possession=round(n_pass * 100 / all_passes, 1) if all_passes else None,
                 corners=int(corners or 0),
                 fouls=int(fouls.get(team_id, 0)),
+                **extras.get(team_id, dict.fromkeys(extra_fields, 0)),
             )
         )
     return out
@@ -280,6 +333,32 @@ def _lineups(db: Session, m: FootballMatch, teams: dict[int, Team]) -> list[Team
         .where(L.match_id == m.id)
         .order_by(L.started.desc(), L.minutes.desc().nulls_last(), L.jersey_number)
     ).all()
+    spells: dict[int, list[PositionSpellRead]] = defaultdict(list)
+    for sp in db.scalars(
+        select(FootballPositionSpell)
+        .where(FootballPositionSpell.match_id == m.id)
+        .order_by(FootballPositionSpell.person_id, FootballPositionSpell.seq)
+    ):
+        spells[sp.person_id].append(
+            PositionSpellRead(
+                position=sp.position,
+                from_clock=sp.from_clock,
+                to_clock=sp.to_clock,
+                from_period=sp.from_period,
+                to_period=sp.to_period,
+                start_reason=sp.start_reason,
+                end_reason=sp.end_reason,
+            )
+        )
+    cards: dict[int, list[CardRead]] = defaultdict(list)
+    for c in db.scalars(
+        select(FootballCard)
+        .where(FootballCard.match_id == m.id)
+        .order_by(FootballCard.person_id, FootballCard.seq)
+    ):
+        cards[c.person_id].append(
+            CardRead(card_type=c.card_type, reason=c.reason, period=c.period, clock=c.clock)
+        )
     by_team: dict[int, list[LineupEntry]] = defaultdict(list)
     for lp, name in rows:
         by_team[lp.team_id].append(
@@ -289,6 +368,8 @@ def _lineups(db: Session, m: FootballMatch, teams: dict[int, Team]) -> list[Team
                 position=lp.position,
                 started=lp.started,
                 minutes=lp.minutes,
+                positions=spells.get(lp.person_id, []),
+                cards=cards.get(lp.person_id, []),
             )
         )
     return [
@@ -304,15 +385,274 @@ def match_detail(db: Session, match_id: int) -> FootballMatchDetail:
         t.id: t
         for t in db.scalars(select(Team).where(Team.id.in_([m.home_team_id, m.away_team_id])))
     }
+    goals = _goals(db, m, teams)
+    venue = db.get(Venue, m.venue_id) if m.venue_id else None
     return FootballMatchDetail(
         **summary.model_dump(),
         kick_off=m.kick_off,
         referee=m.referee,
+        referee_country=m.referee_country,
+        venue_country=venue.country if venue else None,
+        group=m.group_name,
+        teams=_managers(db, m, teams),
         stats=_team_stats(db, m, teams),
-        goals=_goals(db, m, teams),
+        goals=goals,
+        timeline=_timeline(db, m, teams, goals),
         lineups=_lineups(db, m, teams),
+        has_360=m.has_360,
+        event_count=db.scalar(select(func.count()).select_from(E).where(E.match_id == m.id)) or 0,
         source=_source(db, m.data_source_id),
     )
+
+
+def _managers(db: Session, m: FootballMatch, teams: dict[int, Team]) -> list[TeamManagers]:
+    by_team: dict[int, list[ManagerRead]] = defaultdict(list)
+    for mm, person in db.execute(
+        select(FootballMatchManager, Person)
+        .join(Person, Person.id == FootballMatchManager.person_id)
+        .where(FootballMatchManager.match_id == m.id)
+        .order_by(Person.name)
+    ).all():
+        by_team[mm.team_id].append(
+            ManagerRead(
+                id=person.id, name=person.name, full_name=person.full_name, country=person.country
+            )
+        )
+    formations = {m.home_team_id: m.home_formation, m.away_team_id: m.away_formation}
+    return [
+        TeamManagers(
+            team=TeamRef(id=t, name=teams[t].name),
+            formation=formations[t],
+            managers=by_team.get(t, []),
+        )
+        for t in (m.home_team_id, m.away_team_id)
+    ]
+
+
+def _people_by_external(db: Session, source_id: int, external_ids: set[str]) -> dict[str, Person]:
+    if not external_ids:
+        return {}
+    return {
+        p.external_id: p
+        for p in db.scalars(
+            select(Person).where(
+                Person.data_source_id == source_id, Person.external_id.in_(external_ids)
+            )
+        )
+    }
+
+
+def _clock(text: str | None) -> tuple[int, int]:
+    """ "86:24" -> (86, 24); anything unexpected -> (0, 0)."""
+    try:
+        minute, second = (text or "").split(":")[:2]
+        return int(minute), int(float(second))
+    except ValueError:
+        return 0, 0
+
+
+def _timeline(
+    db: Session, m: FootballMatch, teams: dict[int, Team], goals: list[GoalEntry]
+) -> list[TimelineEntry]:
+    out = [
+        TimelineEntry(
+            period=g.period,
+            minute=g.minute,
+            second=g.second,
+            kind="own_goal" if g.own_goal else "penalty_goal" if g.penalty else "goal",
+            team=g.team,
+            player=g.scorer,
+            other=None,
+            detail=None,
+        )
+        for g in goals
+    ]
+    kinds = {"Yellow Card": "yellow_card", "Second Yellow": "second_yellow", "Red Card": "red_card"}
+    for c, name in db.execute(
+        select(FootballCard, Person.name)
+        .join(Person, Person.id == FootballCard.person_id)
+        .where(FootballCard.match_id == m.id, FootballCard.period != SHOOTOUT)
+    ).all():
+        minute, second = _clock(c.clock)
+        out.append(
+            TimelineEntry(
+                period=c.period or 1,
+                minute=minute,
+                second=second,
+                kind=kinds.get(c.card_type, "yellow_card"),
+                team=TeamRef(id=c.team_id, name=teams[c.team_id].name),
+                player=PlayerRef(id=c.person_id, name=name),
+                other=None,
+                detail=c.reason,
+            )
+        )
+    subs = db.execute(
+        select(E, Person.name)
+        .outerjoin(Person, Person.id == E.person_id)
+        .where(E.match_id == m.id, E.type == "Substitution")
+    ).all()
+    replacement_ids = {
+        str(r["id"])
+        for e, _ in subs
+        if isinstance(r := (e.details or {}).get("substitution", {}).get("replacement"), dict)
+        and "id" in r
+    }
+    people = _people_by_external(db, m.data_source_id, replacement_ids)
+    for e, name in subs:
+        sub = (e.details or {}).get("substitution", {})
+        on = people.get(str((sub.get("replacement") or {}).get("id")))
+        out.append(
+            TimelineEntry(
+                period=e.period,
+                minute=e.minute,
+                second=e.second,
+                kind="sub",
+                team=TeamRef(id=e.team_id, name=teams[e.team_id].name),
+                player=PlayerRef(id=e.person_id, name=name) if e.person_id and name else None,
+                other=PlayerRef(id=on.id, name=on.name) if on else None,
+                detail=(sub.get("outcome") or {}).get("name"),
+            )
+        )
+    out.sort(key=lambda t: (t.period, t.minute, t.second))
+    return out
+
+
+EVENT_PAGE_MAX = 500
+
+
+def match_events(
+    db: Session,
+    match_id: int,
+    *,
+    types: list[str],
+    team_id: int | None,
+    player_id: int | None,
+    period: int | None,
+    limit: int,
+    offset: int,
+) -> EventPage:
+    """Every event of a match with all of its StatsBomb fields, filterable and paged."""
+    m = _get_match(db, match_id)
+    teams = {
+        t.id: t
+        for t in db.scalars(select(Team).where(Team.id.in_([m.home_team_id, m.away_team_id])))
+    }
+    conds: list[Any] = [E.match_id == m.id]
+    if types:
+        conds.append(E.type.in_(types))
+    if team_id is not None:
+        conds.append(E.team_id == team_id)
+    if player_id is not None:
+        conds.append(E.person_id == player_id)
+    if period is not None:
+        conds.append(E.period == period)
+    total = db.scalar(select(func.count()).select_from(E).where(*conds)) or 0
+    framed = (
+        select(FootballFrame360.idx)
+        .where(FootballFrame360.match_id == E.match_id, FootballFrame360.idx == E.idx)
+        .exists()
+    )
+    rows = db.execute(
+        select(E, Person.name, framed.label("has_360"))
+        .outerjoin(Person, Person.id == E.person_id)
+        .where(*conds)
+        .order_by(E.idx)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    items = []
+    for e, name, has_360 in rows:
+        details = dict(e.details or {})
+        position = details.get("position")
+        items.append(
+            EventRead(
+                idx=e.idx,
+                period=e.period,
+                minute=e.minute,
+                second=e.second,
+                type=e.type,
+                team=TeamRef(id=e.team_id, name=teams[e.team_id].name)
+                if e.team_id in teams
+                else TeamRef(id=e.team_id, name=""),
+                player=PlayerRef(id=e.person_id, name=name) if e.person_id and name else None,
+                position=position.get("name") if isinstance(position, dict) else None,
+                play_pattern=e.play_pattern,
+                x=e.x,
+                y=e.y,
+                end_x=e.end_x,
+                end_y=e.end_y,
+                outcome=e.outcome,
+                under_pressure=e.under_pressure,
+                duration=e.duration,
+                has_360=bool(has_360),
+                details=details,
+            )
+        )
+    counts = {
+        t: n
+        for t, n in db.execute(
+            select(E.type, func.count()).where(E.match_id == m.id).group_by(E.type)
+        ).all()
+    }
+    return EventPage(items=items, total=total, limit=limit, offset=offset, types=counts)
+
+
+def event_frame(db: Session, match_id: int, idx: int) -> Frame360Read:
+    m = _get_match(db, match_id)
+    row = db.execute(
+        select(FootballFrame360, E.type, E.team_id)
+        .join(E, and_(E.match_id == FootballFrame360.match_id, E.idx == FootballFrame360.idx))
+        .where(FootballFrame360.match_id == m.id, FootballFrame360.idx == idx)
+    ).one_or_none()
+    if row is None:
+        raise NotFoundError(f"No 360 frame for event {idx} of match {match_id}")
+    frame, type_, team_id = row
+    team = db.get(Team, team_id)
+    area = frame.visible_area
+    return Frame360Read(
+        match_id=m.id,
+        idx=idx,
+        event_type=type_,
+        team=TeamRef(id=team_id, name=team.name if team else ""),
+        visible_area=[[area[i], area[i + 1]] for i in range(0, len(area) - 1, 2)],
+        players=[
+            FramePlayerRead(
+                x=p[0],
+                y=p[1],
+                teammate=bool(int(p[2]) & 1),
+                actor=bool(int(p[2]) & 2),
+                keeper=bool(int(p[2]) & 4),
+            )
+            for p in frame.players
+        ],
+    )
+
+
+def _freeze_frame(
+    details: dict[str, Any] | None, people: dict[str, Person]
+) -> list[FramePlayerRead] | None:
+    frame = ((details or {}).get("shot") or {}).get("freeze_frame")
+    if not isinstance(frame, list):
+        return None
+    out = []
+    for f in frame:
+        loc = f.get("location") or []
+        if len(loc) < 2:
+            continue
+        pid = str((f.get("player") or {}).get("id"))
+        person = people.get(pid)
+        position = (f.get("position") or {}).get("name")
+        out.append(
+            FramePlayerRead(
+                x=loc[0],
+                y=loc[1],
+                teammate=bool(f.get("teammate")),
+                keeper=position == "Goalkeeper",
+                player=PlayerRef(id=person.id, name=person.name) if person else None,
+                position=position,
+            )
+        )
+    return out
 
 
 def match_shots(db: Session, match_id: int) -> MatchShots:
@@ -329,8 +669,17 @@ def match_shots(db: Session, match_id: int) -> MatchShots:
         .where(E.match_id == m.id, E.period != SHOOTOUT, E.x.is_not(None))
         .order_by(E.idx)
     ).all()
+    frame_ids = {
+        str((f.get("player") or {}).get("id"))
+        for e, _, _ in rows
+        for f in ((e.details or {}).get("shot") or {}).get("freeze_frame") or []
+    }
+    people = _people_by_external(db, m.data_source_id, frame_ids)
     shots = [
         ShotEntry(
+            idx=e.idx,
+            match_id=e.match_id,
+            freeze_frame=_freeze_frame(e.details, people),
             period=e.period,
             minute=e.minute,
             second=e.second,
@@ -380,6 +729,8 @@ def player_shots(
     person = db.get(Person, player_id)
     return [
         ShotEntry(
+            idx=e.idx,
+            match_id=e.match_id,
             period=e.period,
             minute=e.minute,
             second=e.second,

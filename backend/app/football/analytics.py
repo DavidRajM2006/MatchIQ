@@ -12,7 +12,7 @@ rules here:
   StatsBomb does not name the groups, so they are numbered by their first match.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,6 +20,7 @@ from sqlalchemy import ColumnElement, and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, NotFoundError
+from app.football.coverage import season_coverage
 from app.football.models import (
     FootballCompetition,
     FootballEvent,
@@ -72,6 +73,18 @@ SUM_FIELDS = (
     "interceptions",
     "yellow_cards",
     "red_cards",
+    "through_balls",
+    "carries",
+    "pressures",
+    "ball_recoveries",
+    "clearances",
+    "blocks",
+    "aerials_won",
+    "fouls_committed",
+    "fouls_won",
+    "dispossessed",
+    "saves",
+    "goals_conceded",
 )
 
 TOTAL_SORTS = (
@@ -86,8 +99,25 @@ TOTAL_SORTS = (
     "tackles_won",
     "interceptions",
     "passes_completed",
+    "through_balls",
+    "carries",
+    "pressures",
+    "ball_recoveries",
+    "clearances",
+    "blocks",
+    "aerials_won",
+    "fouls_won",
+    "saves",
 )
-RATE_SORTS = ("goals_per90", "assists_per90", "xg_per90", "npxg_per90", "key_passes_per90")
+RATE_SORTS = (
+    "goals_per90",
+    "assists_per90",
+    "xg_per90",
+    "npxg_per90",
+    "key_passes_per90",
+    "pressures_per90",
+    "ball_recoveries_per90",
+)
 SORTS = TOTAL_SORTS + RATE_SORTS
 RATE_MIN_MINUTES = 270
 
@@ -147,6 +177,10 @@ def _per90(r: Any) -> Per90 | None:
         key_passes=round(r.key_passes * k, 2),
         tackles_won=round(r.tackles_won * k, 2),
         interceptions=round(r.interceptions * k, 2),
+        pressures=round(r.pressures * k, 2),
+        ball_recoveries=round(r.ball_recoveries * k, 2),
+        clearances=round(r.clearances * k, 2),
+        aerials_won=round(r.aerials_won * k, 2),
     )
 
 
@@ -354,6 +388,8 @@ def _sort_value(sort: str) -> Any:
         "xg_per90": PM.xg,
         "npxg_per90": PM.npxg,
         "key_passes_per90": PM.key_passes,
+        "pressures_per90": PM.pressures,
+        "ball_recoveries_per90": PM.ball_recoveries,
     }
     if sort in per90:
         return func.sum(per90[sort]) * 90.0 / func.nullif(minutes, 0)
@@ -513,6 +549,42 @@ def _groups(matches: list[FootballMatch]) -> list[list[FootballMatch]]:
     return groups
 
 
+def is_table_stage(stage: str, matches: list[FootballMatch]) -> bool:
+    """Groups and leagues get tables; knockout rounds get a list of results. A stage with
+    another name is a league if every team in it plays at least three times (knockout
+    rounds have one or two legs)."""
+    name = stage.lower()
+    if "group" in name or name == "regular season":
+        return True
+    played: Counter[int] = Counter()
+    for m in matches:
+        played[m.home_team_id] += 1
+        played[m.away_team_id] += 1
+    return len(played) >= 3 and min(played.values()) >= 3
+
+
+def _group_label(raw: str | None) -> str | None:
+    """StatsBomb writes "A" or "Group A" (and often nothing): normalise to "Group A"."""
+    if not raw or not raw.strip():
+        return None
+    label = raw.strip()
+    return label if label.lower().startswith("group") else f"Group {label}"
+
+
+def _named_groups(
+    groups: list[list[FootballMatch]],
+) -> list[tuple[str, list[FootballMatch]]]:
+    """Name groups by the label their matches carry when every group has its own;
+    otherwise number them in order of their first match."""
+    labels = []
+    for g in groups:
+        found = Counter(lbl for m in g if (lbl := _group_label(m.group_name)))
+        labels.append(found.most_common(1)[0][0] if found else None)
+    if all(labels) and len(set(labels)) == len(labels):
+        return sorted(((str(lbl), g) for lbl, g in zip(labels, groups, strict=True)))
+    return [(f"Group {i}", g) for i, g in enumerate(groups, start=1)]
+
+
 def standings(matches: list[FootballMatch], names: dict[int, str]) -> list[Standing]:
     table: dict[int, dict[str, int]] = defaultdict(
         lambda: {"played": 0, "won": 0, "drawn": 0, "lost": 0, "gf": 0, "ga": 0}
@@ -566,19 +638,23 @@ def season_overview(db: Session, season_id: int) -> SeasonOverview:
     team_ids = {t for m in matches for t in (m.home_team_id, m.away_team_id)}
     names = {t.id: t.name for t in db.scalars(select(Team).where(Team.id.in_(team_ids)))}
 
-    group_matches = [m for m in matches if (m.stage or "").lower().startswith("group")]
-    groups = [
-        GroupTable(name=f"Group {i}", standings=standings(g, names))
-        for i, g in enumerate(_groups(group_matches), start=1)
-    ]
     by_stage: dict[str, list[FootballMatch]] = defaultdict(list)
     for m in matches:
-        if m not in group_matches:
-            by_stage[m.stage or "Other matches"].append(m)
-    knockout = [
-        KnockoutRound(stage=stage, matches=_summaries(db, ms))
-        for stage, ms in sorted(by_stage.items(), key=lambda kv: min(m.match_date for m in kv[1]))
-    ]
+        by_stage[(m.stage or "Other matches").strip()].append(m)
+    stages = sorted(by_stage.items(), key=lambda kv: min(m.match_date for m in kv[1]))
+    groups: list[GroupTable] = []
+    knockout: list[KnockoutRound] = []
+    for stage, ms in stages:
+        if not is_table_stage(stage, ms):
+            knockout.append(KnockoutRound(stage=stage, matches=_summaries(db, ms)))
+        elif "group" in stage.lower():
+            groups += [
+                GroupTable(name=name, stage=stage, standings=standings(g, names))
+                for name, g in _named_groups(_groups(ms))
+            ]
+        else:  # a league stage: one table
+            groups.append(GroupTable(name=stage, stage=stage, standings=standings(ms, names)))
+    coverage = season_coverage([(m.home_team_id, m.away_team_id, m.stage) for m in matches], names)
     goals = sum(m.home_score + m.away_score for m in matches)
     competition = next(c for c in list_competitions(db) if c.id == season.competition_id)
     f = PlayerFilters(season_id=season_id)
@@ -588,6 +664,8 @@ def season_overview(db: Session, season_id: int) -> SeasonOverview:
         matches=len(matches),
         goals=goals,
         goals_per_match=round(goals / len(matches), 2),
+        complete=coverage.complete,
+        coverage_note=coverage.note,
         groups=groups,
         knockout=knockout,
         top_scorers=leaders(db, f, "goals", 0, 10),

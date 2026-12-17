@@ -3,17 +3,21 @@ from typing import Any
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.core.db import get_db
+from app.core.errors import AppError
 from app.core.pagination import Page, PageParams, page_params
 from app.football import analytics, service
 from app.football.schemas import (
     CompetitionRead,
+    EventPage,
     FootballLeader,
     FootballMatchDetail,
     FootballMatchSummary,
     FootballPlayerProfile,
     FootballPlayerSearchResult,
     FootballTeamProfile,
+    Frame360Read,
     MatchShots,
     SeasonOverview,
     ShotEntry,
@@ -28,6 +32,16 @@ MatchId = Path(ge=1, le=2**31 - 1)
 def _id() -> Any:
     """A fresh id parameter per route: FastAPI binds a shared Path() to the first name it sees."""
     return Path(ge=1, le=2**31 - 1)
+
+
+class EventExplorerDisabled(AppError):
+    status_code = 403
+
+
+def event_explorer_enabled(settings: Settings = Depends(get_settings)) -> None:
+    """The raw-event endpoints can be switched off (FOOTBALL_EVENT_EXPLORER=false)."""
+    if not settings.football_event_explorer:
+        raise EventExplorerDisabled("The football event explorer is turned off on this server.")
 
 
 def player_filters(
@@ -76,15 +90,69 @@ def list_matches(
 
 
 @router.get("/matches/{match_id}", response_model=FootballMatchDetail)
-def get_match(match_id: int = MatchId, db: Session = Depends(get_db)) -> FootballMatchDetail:
-    """Result, team statistics, goals and lineups."""
-    return service.match_detail(db, match_id)
+def get_match(
+    match_id: int = MatchId,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> FootballMatchDetail:
+    """Result, managers, formations, team statistics, timeline and lineups."""
+    detail = service.match_detail(db, match_id)
+    detail.event_explorer = settings.football_event_explorer
+    return detail
 
 
 @router.get("/matches/{match_id}/shots", response_model=MatchShots)
-def get_shots(match_id: int = MatchId, db: Session = Depends(get_db)) -> MatchShots:
-    """Every shot with its location and xG (for shot maps and xG timelines)."""
-    return service.match_shots(db, match_id)
+def get_shots(
+    match_id: int = MatchId,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> MatchShots:
+    """Shots with location and xG; with the event explorer on, each shot's freeze frame."""
+    shots = service.match_shots(db, match_id)
+    if not settings.football_event_explorer:
+        for shot in shots.shots:
+            shot.freeze_frame = None
+    return shots
+
+
+@router.get(
+    "/matches/{match_id}/events",
+    response_model=EventPage,
+    dependencies=[Depends(event_explorer_enabled)],
+)
+def get_events(
+    match_id: int = MatchId,
+    type: list[str] = Query([], description="event types, e.g. Pass, Shot, Pressure"),  # noqa: A002
+    team_id: int | None = Query(None, ge=1),
+    player_id: int | None = Query(None, ge=1),
+    period: int | None = Query(None, ge=1, le=5),
+    limit: int = Query(100, ge=1, le=service.EVENT_PAGE_MAX),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+) -> EventPage:
+    """Every event with all of its StatsBomb fields (`details`), in match order."""
+    return service.match_events(
+        db,
+        match_id,
+        types=type,
+        team_id=team_id,
+        player_id=player_id,
+        period=period,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/matches/{match_id}/events/{idx}/360",
+    response_model=Frame360Read,
+    dependencies=[Depends(event_explorer_enabled)],
+)
+def get_event_frame(
+    match_id: int = MatchId, idx: int = _id(), db: Session = Depends(get_db)
+) -> Frame360Read:
+    """StatsBomb 360: where the visible players stood at this event."""
+    return service.event_frame(db, match_id, idx)
 
 
 @router.get("/players", response_model=list[FootballPlayerSearchResult])

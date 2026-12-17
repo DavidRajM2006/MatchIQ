@@ -1,7 +1,9 @@
 """Pydantic models for the StatsBomb Open Data JSON files (data specification v4).
 
-Strict about what MatchIQ relies on (ids, names, scores, periods, coordinates, xG);
-unknown fields are ignored so new additions in the source don't break imports.
+Strict about what MatchIQ relies on (ids, names, scores, periods, coordinates, xG).
+Everything else in an event is kept verbatim in `Event.details`, so no detail of the
+source is lost; unknown match/lineup fields are ignored so source additions don't break
+imports.
 """
 
 from datetime import date
@@ -36,12 +38,27 @@ class CompetitionSeason(_Model):
 # --------------------------------------------------------------------------- matches
 
 
+class Manager(_Model):
+    id: int
+    name: str
+    nickname: str | None = None
+    dob: date | None = None
+    country: Named | None = None
+
+    @property
+    def display_name(self) -> str:
+        return (self.nickname or self.name).strip()
+
+
 class MatchTeam(_Model):
     """home_team / away_team: the source prefixes every key; normalise them."""
 
     id: int
     name: str
     gender: str
+    group: str | None = None  # "Group A" in tournaments
+    country: Named | None = None
+    managers: list[Manager] = []
 
     @model_validator(mode="before")
     @classmethod
@@ -53,6 +70,9 @@ class MatchTeam(_Model):
                         "id": data[f"{side}_id"],
                         "name": data[f"{side}_name"],
                         "gender": data.get(f"{side}_gender", ""),
+                        "group": data.get(f"{side}_group"),
+                        "country": data.get("country"),
+                        "managers": data.get("managers") or [],
                     }
         return data
 
@@ -69,6 +89,14 @@ class MatchSeason(_Model):
 
 class MatchMetadata(_Model):
     data_version: str | None = None
+    shot_fidelity_version: str | None = None
+    xy_fidelity_version: str | None = None
+
+
+class Place(Named):
+    """A stadium or referee: a name with an optional country."""
+
+    country: Named | None = None
 
 
 class Match(_Model):
@@ -84,9 +112,11 @@ class Match(_Model):
     last_updated: str
     match_week: int | None = None
     competition_stage: Named | None = None
-    stadium: Named | None = None
-    referee: Named | None = None
+    stadium: Place | None = None
+    referee: Place | None = None
     metadata: MatchMetadata | None = None
+    match_status: str | None = None
+    match_status_360: str | None = None
 
     @model_validator(mode="after")
     def _distinct_teams(self) -> "Match":
@@ -101,6 +131,7 @@ class Match(_Model):
 class PositionSpell(_Model):
     position: str
     start_reason: str | None = None
+    end_reason: str | None = None
     from_: str | None = Field(None, alias="from")  # "MM:SS"
     to: str | None = None
     from_period: int | None = None
@@ -109,6 +140,7 @@ class PositionSpell(_Model):
 
 class Card(_Model):
     card_type: str
+    reason: str | None = None
     period: int | None = None
     time: str | None = None
 
@@ -179,16 +211,17 @@ class Event(_Model):
     under_pressure: bool = False
     shot: Shot | None = None
     pass_: Pass | None = Field(None, alias="pass")
-    # Every other type-specific object ("carry", "duel", ...), kept only to read its
-    # outcome and end location.
+    # Everything else, verbatim: the type-specific object ("pass", "shot" with its freeze
+    # frame, "carry", "duel", "goalkeeper", "tactics", ...), the player's position,
+    # timestamp, related events, counterpress, off_camera, out...
     details: dict[str, Any] = {}
 
     @model_validator(mode="before")
     @classmethod
     def _collect_details(cls, data: Any) -> Any:
         if isinstance(data, dict):
-            known = set(cls.model_fields) | {"pass"}
-            data = {**data, "details": {k: v for k, v in data.items() if k not in known}}
+            core = set(cls.model_fields) - {"shot", "pass_", "details"}
+            data = {**data, "details": {k: v for k, v in data.items() if k not in core}}
         return data
 
     @field_validator("period")
@@ -210,3 +243,21 @@ class Event(_Model):
         if self.type.name == "Shot" and self.shot is None:
             raise ValueError(f"shot event {self.id} has no shot details")
         return self
+
+
+# --------------------------------------------------------------------------- 360 frames
+
+
+class FramePlayer(_Model):
+    teammate: bool  # on the same team as the player performing the event
+    actor: bool  # the player performing the event
+    keeper: bool
+    location: list[float] = Field(min_length=2)
+
+
+class Frame360(_Model):
+    """StatsBomb 360: the players visible on the broadcast at the moment of an event."""
+
+    event_uuid: str
+    visible_area: list[float] = []  # polygon as x1, y1, x2, y2, ...
+    freeze_frame: list[FramePlayer] = []

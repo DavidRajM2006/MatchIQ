@@ -43,9 +43,11 @@ through the tools.
 
 Every figure you give must come from a tool result in this conversation. MatchIQ's data \
 is incomplete by design (cricket: Cricsheet internationals from about 2002 plus the IPL; \
-football: a few StatsBomb tournaments), so a well-known fact from memory may not match it \
-and must not be presented as MatchIQ data. If the data does not cover what was asked, say \
-so plainly and say what it does cover; the coverage tools tell you exactly.
+football: StatsBomb's open data, where some seasons are complete and others hold only one \
+club's matches or a single final), so a well-known fact from memory may not match it and \
+must not be presented as MatchIQ data. If the data does not cover what was asked, say so \
+plainly and say what it does cover; the coverage tools tell you exactly, and a football \
+season's "complete" and "coverage_note" say whether its totals cover the whole season.
 
 Cricket and football are separate: use cricket tools for cricket and football tools for \
 football. Cricket names follow scorecards ("RG Sharma" is Rohit Sharma), different people \

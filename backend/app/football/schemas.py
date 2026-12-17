@@ -1,6 +1,7 @@
 """Football API response shapes."""
 
 from datetime import date
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -11,6 +12,7 @@ class SeasonRead(BaseModel):
     id: int
     name: str
     matches: int
+    complete: bool  # every match of the season is in the data (see coverage.py)
 
 
 class CompetitionRead(BaseModel):
@@ -60,6 +62,15 @@ class TeamMatchStats(BaseModel):
     possession: float | None  # share of passes attempted, percentage
     corners: int
     fouls: int
+    dribbles_completed: int
+    tackles_won: int
+    interceptions: int
+    clearances: int
+    pressures: int
+    ball_recoveries: int
+    saves: int
+    yellow_cards: int
+    red_cards: int
 
 
 class GoalEntry(BaseModel):
@@ -73,12 +84,31 @@ class GoalEntry(BaseModel):
     xg: float | None  # null for own goals
 
 
+class PositionSpellRead(BaseModel):
+    position: str
+    from_clock: str | None  # "MM:SS" on the match clock
+    to_clock: str | None  # null: until the final whistle
+    from_period: int | None
+    to_period: int | None
+    start_reason: str | None
+    end_reason: str | None
+
+
+class CardRead(BaseModel):
+    card_type: str
+    reason: str | None
+    period: int | None
+    clock: str | None
+
+
 class LineupEntry(BaseModel):
     player: PlayerRef
     jersey_number: int | None
     position: str | None
     started: bool
     minutes: int | None
+    positions: list[PositionSpellRead]
+    cards: list[CardRead]
 
 
 class TeamLineup(BaseModel):
@@ -86,12 +116,46 @@ class TeamLineup(BaseModel):
     players: list[LineupEntry]  # starters first, then substitutes
 
 
+class ManagerRead(BaseModel):
+    id: int
+    name: str
+    full_name: str | None
+    country: str | None
+
+
+class TeamManagers(BaseModel):
+    team: TeamRef
+    formation: str | None  # starting formation, e.g. "433"
+    managers: list[ManagerRead]
+
+
+class TimelineEntry(BaseModel):
+    """Goals, cards and substitutions in match order."""
+
+    period: int
+    minute: int
+    second: int
+    kind: str  # goal | own_goal | penalty_goal | yellow_card | second_yellow | red_card | sub
+    team: TeamRef
+    player: PlayerRef | None  # scorer, booked player, or player coming off
+    other: PlayerRef | None  # substitute coming on
+    detail: str | None  # card reason, substitution reason
+
+
 class FootballMatchDetail(FootballMatchSummary):
     kick_off: str | None
     referee: str | None
+    referee_country: str | None
+    venue_country: str | None
+    group: str | None
+    teams: list[TeamManagers]  # home, away
     stats: list[TeamMatchStats]  # home, away
     goals: list[GoalEntry]
+    timeline: list[TimelineEntry]
     lineups: list[TeamLineup]
+    has_360: bool
+    event_count: int
+    event_explorer: bool = True  # false when the server turns the raw-event endpoints off
     source: SourceRef
 
 
@@ -111,6 +175,21 @@ class ShotEntry(BaseModel):
     on_target: bool
     body_part: str | None
     shot_type: str | None
+    idx: int  # the event's position in the match (for /events and its 360 frame)
+    match_id: int
+    freeze_frame: list["FramePlayerRead"] | None = None  # match shots only
+
+
+class FramePlayerRead(BaseModel):
+    """A player's position at the moment of an event (shot freeze frame or 360 frame)."""
+
+    x: float
+    y: float
+    teammate: bool  # same team as the player performing the event
+    keeper: bool
+    actor: bool = False
+    player: PlayerRef | None = None  # named in shot freeze frames only
+    position: str | None = None
 
 
 class MatchShots(BaseModel):
@@ -133,6 +212,10 @@ class Per90(BaseModel):
     key_passes: float
     tackles_won: float
     interceptions: float
+    pressures: float
+    ball_recoveries: float
+    clearances: float
+    aerials_won: float
 
 
 class PlayerTotals(BaseModel):
@@ -159,6 +242,18 @@ class PlayerTotals(BaseModel):
     interceptions: int
     yellow_cards: int
     red_cards: int
+    through_balls: int
+    carries: int
+    pressures: int
+    ball_recoveries: int
+    clearances: int
+    blocks: int
+    aerials_won: int
+    fouls_committed: int
+    fouls_won: int
+    dispossessed: int
+    saves: int
+    goals_conceded: int
     per90: Per90 | None
 
 
@@ -258,7 +353,8 @@ class Standing(BaseModel):
 
 
 class GroupTable(BaseModel):
-    name: str
+    name: str  # "Group A", or the stage for a league ("Regular Season")
+    stage: str
     standings: list[Standing]
 
 
@@ -273,9 +369,52 @@ class SeasonOverview(BaseModel):
     matches: int
     goals: int
     goals_per_match: float | None
-    groups: list[GroupTable]
+    complete: bool
+    coverage_note: str | None
+    groups: list[GroupTable]  # every table: tournament groups and league stages
     knockout: list[KnockoutRound]
     top_scorers: list[FootballLeader]
     top_assists: list[FootballLeader]
     top_xg: list[FootballLeader]
     source: SourceRef
+
+
+# --------------------------------------------------------------------------- event explorer
+
+
+class EventRead(BaseModel):
+    idx: int
+    period: int
+    minute: int
+    second: int
+    type: str
+    team: TeamRef
+    player: PlayerRef | None
+    position: str | None
+    play_pattern: str | None
+    x: float | None
+    y: float | None
+    end_x: float | None
+    end_y: float | None
+    outcome: str | None
+    under_pressure: bool
+    duration: float | None
+    has_360: bool
+    details: dict[str, Any]  # every other field of the StatsBomb event, verbatim
+
+
+class EventPage(BaseModel):
+    items: list[EventRead]
+    total: int
+    limit: int
+    offset: int
+    types: dict[str, int]  # event counts by type for the whole match (for filters)
+
+
+class Frame360Read(BaseModel):
+    match_id: int
+    idx: int
+    event_type: str
+    team: TeamRef
+    visible_area: list[list[float]]  # polygon points [[x, y], ...]
+    players: list[FramePlayerRead]

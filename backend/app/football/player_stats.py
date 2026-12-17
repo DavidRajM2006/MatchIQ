@@ -16,6 +16,11 @@ Definitions (docs/football-statistics.md):
 - Tackles: duels of type Tackle; won when the outcome is Won or a Success variant.
 - Interceptions: Interception events.
 - Cards from the lineups: a second yellow counts as a yellow and a red.
+- Defending: pressures, ball recoveries (not failed ones), clearances, blocks: events of
+  those types. Aerials won: any event StatsBomb marks aerial_won.
+- Fouls committed / won, dispossessed, carries, through balls: events of those types.
+- Goalkeepers: saves are Goal Keeper events whose type is a save ("Shot Saved",
+  "Penalty Saved", "Save", ...); goals conceded are "Goal Conceded" / "Penalty Conceded".
 """
 
 from collections import defaultdict
@@ -26,6 +31,26 @@ from app.football.ingest.schema import Event, TeamLineup
 SHOOTOUT = 5
 ON_TARGET = frozenset({"Goal", "Saved", "Saved to Post"})
 TACKLE_WON = frozenset({"Won", "Success", "Success In Play", "Success Out"})
+GK_SAVES = frozenset(
+    {
+        "Shot Saved",
+        "Shot Saved to Post",
+        "Shot Saved Off Target",
+        "Penalty Saved",
+        "Penalty Saved to Post",
+        "Save",
+    }
+)
+GK_CONCEDED = frozenset({"Goal Conceded", "Penalty Conceded"})
+SIMPLE_COUNTS = {
+    "Pressure": "pressures",
+    "Clearance": "clearances",
+    "Block": "blocks",
+    "Foul Committed": "fouls_committed",
+    "Foul Won": "fouls_won",
+    "Dispossessed": "dispossessed",
+    "Carry": "carries",
+}
 
 
 @dataclass
@@ -49,6 +74,18 @@ class PlayerLine:
     interceptions: int = 0
     yellow_cards: int = 0
     red_cards: int = 0
+    through_balls: int = 0
+    carries: int = 0
+    pressures: int = 0
+    ball_recoveries: int = 0
+    clearances: int = 0
+    blocks: int = 0
+    aerials_won: int = 0
+    fouls_committed: int = 0
+    fouls_won: int = 0
+    dispossessed: int = 0
+    saves: int = 0
+    goals_conceded: int = 0
 
     def as_dict(self) -> dict[str, float]:
         return {f.name: getattr(self, f.name) for f in fields(self)}
@@ -60,6 +97,19 @@ def _outcome(e: Event, key: str) -> str | None:
         outcome = detail.get("outcome")
         if isinstance(outcome, dict) and isinstance(outcome.get("name"), str):
             return str(outcome["name"])
+    return None
+
+
+def _flag(e: Event, key: str, flag: str) -> bool:
+    detail = e.details.get(key)
+    return isinstance(detail, dict) and detail.get(flag) is True
+
+
+def _named(e: Event, key: str, field: str) -> str | None:
+    detail = e.details.get(key)
+    if isinstance(detail, dict) and isinstance(detail.get(field), dict):
+        name = detail[field].get("name")
+        return str(name) if isinstance(name, str) else None
     return None
 
 
@@ -88,6 +138,11 @@ def player_match_lines(lineups: list[TeamLineup], events: list[Event]) -> dict[i
             continue
         line = lines[e.player.id]
         kind = e.type.name
+        if any(isinstance(d, dict) and d.get("aerial_won") is True for d in e.details.values()):
+            line.aerials_won += 1
+        if kind in SIMPLE_COUNTS:
+            field = SIMPLE_COUNTS[kind]
+            setattr(line, field, getattr(line, field) + 1)
         if e.shot is not None:
             penalty = e.shot.type is not None and e.shot.type.name == "Penalty"
             line.shots += 1
@@ -105,6 +160,7 @@ def player_match_lines(lineups: list[TeamLineup], events: list[Event]) -> dict[i
             line.crosses += e.pass_.cross
             line.assists += e.pass_.goal_assist
             line.key_passes += e.pass_.goal_assist or e.pass_.shot_assist
+            line.through_balls += _flag(e, "pass", "through_ball")
         elif kind == "Own Goal Against":
             line.own_goals += 1
         elif kind == "Dribble":
@@ -115,6 +171,12 @@ def player_match_lines(lineups: list[TeamLineup], events: list[Event]) -> dict[i
             line.tackles_won += _outcome(e, "duel") in TACKLE_WON
         elif kind == "Interception":
             line.interceptions += 1
+        elif kind == "Ball Recovery":
+            line.ball_recoveries += not _flag(e, "ball_recovery", "recovery_failure")
+        elif kind == "Goal Keeper":
+            gk = _named(e, "goalkeeper", "type")
+            line.saves += gk in GK_SAVES
+            line.goals_conceded += gk in GK_CONCEDED
     for line in lines.values():
         line.xg = round(line.xg, 4)
         line.npxg = round(line.npxg, 4)

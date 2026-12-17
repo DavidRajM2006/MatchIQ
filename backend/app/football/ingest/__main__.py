@@ -2,6 +2,7 @@
 
     python -m app.football.ingest list
     python -m app.football.ingest download --season 43/106 --season 55/282
+    python -m app.football.ingest download --all                  # every season (~16 GB)
     python -m app.football.ingest import --season 43/106          # or no --season: all local
 
 Seasons are given as COMPETITION_ID/SEASON_ID (see `list`). Files are saved under
@@ -15,6 +16,7 @@ import logging
 import re
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -23,19 +25,23 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.db import get_sessionmaker
 from app.football.ingest.loader import Resolver, get_or_create_source, load_match
-from app.football.ingest.schema import CompetitionSeason, Event, Match, TeamLineup
+from app.football.ingest.schema import CompetitionSeason, Event, Frame360, Match, TeamLineup
 
 log = logging.getLogger("app.football.ingest")
 
 BASE_URL = "https://raw.githubusercontent.com/hudl/open-data/master/data/"
-# competitions.json, matches/<id>/<id>.json, events/<id>.json, lineups/<id>.json
-SAFE_PATH = re.compile(r"competitions\.json|matches/\d+/\d+\.json|(events|lineups)/\d+\.json")
+# competitions.json, matches/<id>/<id>.json, events|lineups|three-sixty/<id>.json
+SAFE_PATH = re.compile(
+    r"competitions\.json|matches/\d+/\d+\.json|(events|lineups|three-sixty)/\d+\.json"
+)
+DOWNLOAD_THREADS = 6  # polite parallelism for raw.githubusercontent.com
 DEFAULT_DIR = Path(__file__).resolve().parents[4] / "data" / "raw" / "statsbomb"
 
 competitions_adapter = TypeAdapter(list[CompetitionSeason])
 matches_adapter = TypeAdapter(list[Match])
 lineups_adapter = TypeAdapter(list[TeamLineup])
 events_adapter = TypeAdapter(list[Event])
+frames_adapter = TypeAdapter(list[Frame360])
 
 
 def _season_arg(text: str) -> tuple[int, int]:
@@ -56,7 +62,7 @@ def _fetch(relative: str, root: Path) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     # Always the fixed https:// base + a checked relative path, so no other scheme or host.
     req = urllib.request.Request(BASE_URL + relative, headers={"User-Agent": "MatchIQ-ingest"})  # noqa: S310
-    with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310
+    with urllib.request.urlopen(req, timeout=180) as resp:  # noqa: S310
         body = resp.read()
     json.loads(body)  # refuse to save anything that isn't JSON
     tmp = target.with_suffix(".part")
@@ -90,18 +96,37 @@ def _pick(root: Path, wanted: list[tuple[int, int]]) -> list[CompetitionSeason]:
     return [available[w] for w in wanted]
 
 
-def cmd_download(root: Path, wanted: list[tuple[int, int]]) -> int:
-    for cs in _pick(root, wanted):
-        matches = matches_adapter.validate_python(
-            _read(_fetch(f"matches/{cs.competition_id}/{cs.season_id}.json", root))
-        )
-        log.info("%s %s: %d matches", cs.competition_name, cs.season_name, len(matches))
-        for n, m in enumerate(matches, start=1):
-            _fetch(f"lineups/{m.match_id}.json", root)
-            _fetch(f"events/{m.match_id}.json", root)
-            if n % 20 == 0:
-                log.info("  downloaded %d/%d", n, len(matches))
-    return 0
+def _match_files(m: Match) -> list[str]:
+    files = [f"lineups/{m.match_id}.json", f"events/{m.match_id}.json"]
+    if m.match_status_360 == "available":
+        files.append(f"three-sixty/{m.match_id}.json")
+    return files
+
+
+def cmd_download(root: Path, wanted: list[tuple[int, int]], everything: bool = False) -> int:
+    seasons = _competitions(root) if everything else _pick(root, wanted)
+    failed = 0
+    with ThreadPoolExecutor(DOWNLOAD_THREADS) as pool:
+        for cs in seasons:
+            matches = matches_adapter.validate_python(
+                _read(_fetch(f"matches/{cs.competition_id}/{cs.season_id}.json", root))
+            )
+            log.info("%s %s: %d matches", cs.competition_name, cs.season_name, len(matches))
+            files = [f for m in matches for f in _match_files(m)]
+            for f, err in zip(files, pool.map(lambda f: _try_fetch(f, root), files), strict=True):
+                if err:
+                    failed += 1
+                    log.error("could not download %s: %s", f, err)
+    log.info("download finished, %d files failed (run again to retry)", failed)
+    return 1 if failed else 0
+
+
+def _try_fetch(relative: str, root: Path) -> str | None:
+    try:
+        _fetch(relative, root)
+        return None
+    except (OSError, ValueError) as exc:  # network errors are OSError (URLError)
+        return str(exc)
 
 
 def cmd_import(root: Path, wanted: list[tuple[int, int]], force: bool = False) -> int:
@@ -113,7 +138,7 @@ def cmd_import(root: Path, wanted: list[tuple[int, int]], force: bool = False) -
             for c in _competitions(root)
             if (root / "matches" / str(c.competition_id) / f"{c.season_id}.json").is_file()
         ]
-    counts = {"inserted": 0, "updated": 0, "unchanged": 0, "failed": 0}
+    counts = {"inserted": 0, "updated": 0, "unchanged": 0, "failed": 0, "not downloaded": 0}
     session = get_sessionmaker()()
     try:
         resolver = Resolver(session, get_or_create_source(session))
@@ -123,6 +148,9 @@ def cmd_import(root: Path, wanted: list[tuple[int, int]], force: bool = False) -
             matches = matches_adapter.validate_python(_read(path))
             log.info("%s %s: %d matches", cs.competition_name, cs.season_name, len(matches))
             for m in matches:
+                if not (root / "events" / f"{m.match_id}.json").is_file():
+                    counts["not downloaded"] += 1
+                    continue
                 try:
                     lineups = lineups_adapter.validate_python(
                         _read(root / "lineups" / f"{m.match_id}.json")
@@ -130,7 +158,16 @@ def cmd_import(root: Path, wanted: list[tuple[int, int]], force: bool = False) -
                     events = events_adapter.validate_python(
                         _read(root / "events" / f"{m.match_id}.json")
                     )
-                    counts[load_match(session, resolver, cs, m, lineups, events, force=force)] += 1
+                    frames_path = root / "three-sixty" / f"{m.match_id}.json"
+                    frames = (
+                        frames_adapter.validate_python(_read(frames_path))
+                        if frames_path.is_file()
+                        else None
+                    )
+                    result = load_match(
+                        session, resolver, cs, m, lineups, events, frames, force=force
+                    )
+                    counts[result] += 1
                     session.commit()
                 except (FileNotFoundError, ValidationError, ValueError, IntegrityError) as exc:
                     session.rollback()
@@ -154,14 +191,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--force", action="store_true", help="re-import unchanged matches (after an app upgrade)"
     )
+    parser.add_argument("--all", action="store_true", help="download: every season")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     if args.command == "list":
         return cmd_list(args.dir)
     if args.command == "download":
-        if not args.season:
-            parser.error("download needs at least one --season (the full dataset is several GB)")
-        return cmd_download(args.dir, args.season)
+        if not args.season and not args.all:
+            parser.error("download needs --season, or --all (the full dataset is ~16 GB)")
+        return cmd_download(args.dir, args.season, args.all)
     return cmd_import(args.dir, args.season, args.force)
 
 

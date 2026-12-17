@@ -1,12 +1,13 @@
 import { Link, useParams } from 'react-router'
 import { useFootballMatch, useFootballShots } from '../../api/footballHooks'
-import type { FootballLineup, GoalEntry, TeamMatchStats } from '../../api/types'
+import type { FootballLineup, GoalEntry, LineupEntry, TeamManagers, TeamMatchStats, TimelineEntry } from '../../api/types'
 import { ErrorState, Loading } from '../../components/Feedback'
 import { SourceBadge } from '../../components/SourceBadge'
 import { displayMinute } from './clock'
 import { formatDate } from '../../lib/format'
 import { ShotMap } from './charts/ShotMap'
 import { XgTimeline } from './charts/XgTimeline'
+import { EventExplorer } from './EventExplorer'
 import { StatsBombCredit } from './StatsBombCredit'
 
 export function FootballMatchPage() {
@@ -27,6 +28,7 @@ export function FootballMatchPage() {
               {m.competition.name} {m.season.name}
             </Link>
             {m.stage ? ` · ${m.stage}` : ''}
+            {m.group ? ` · ${m.group.toLowerCase().startsWith('group') ? m.group : `Group ${m.group}`}` : ''}
           </span>
           <SourceBadge kind={m.source.kind} />
         </div>
@@ -37,12 +39,22 @@ export function FootballMatchPage() {
         </h1>
         {m.home_penalties !== null && <p className="text-emerald-700">{m.summary}</p>}
         <p className="text-sm text-slate-500">
-          {[formatDate(m.match_date), m.venue?.name, m.referee ? `Referee: ${m.referee}` : null].filter(Boolean).join(' · ')}
+          {[
+            formatDate(m.match_date),
+            m.kick_off ? `kick-off ${m.kick_off.slice(0, 5)}` : null,
+            m.venue ? `${m.venue.name}${m.venue_country ? `, ${m.venue_country}` : ''}` : null,
+            m.referee ? `Referee: ${m.referee}${m.referee_country ? ` (${m.referee_country})` : ''}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
         <Goals goals={m.goals} homeId={m.home_team.id} />
+        <Managers teams={m.teams} />
       </header>
 
       <TeamStats stats={m.stats} />
+
+      <Timeline entries={m.timeline} homeId={m.home_team.id} />
 
       {shots.isPending ? (
         <Loading label="Loading shots…" />
@@ -63,6 +75,11 @@ export function FootballMatchPage() {
           ))}
         </div>
       </section>
+
+      {m.event_explorer && <EventExplorer matchId={m.id} home={m.home_team} away={m.away_team} />}
+      {m.event_explorer && !m.has_360 && (
+        <p className="text-xs text-slate-500">StatsBomb has no 360 player-tracking frames for this match.</p>
+      )}
 
       <StatsBombCredit source={m.source} />
     </div>
@@ -91,7 +108,68 @@ const STAT_ROWS: { label: string; hint?: string; value: (s: TeamMatchStats) => s
   { label: 'Pass accuracy', value: (s) => (s.pass_accuracy === null ? '–' : `${s.pass_accuracy}%`) },
   { label: 'Corners', value: (s) => String(s.corners) },
   { label: 'Fouls', value: (s) => String(s.fouls) },
+  { label: 'Dribbles completed', value: (s) => String(s.dribbles_completed) },
+  { label: 'Tackles won', value: (s) => String(s.tackles_won) },
+  { label: 'Interceptions', value: (s) => String(s.interceptions) },
+  { label: 'Clearances', value: (s) => String(s.clearances) },
+  { label: 'Pressures', hint: 'Times a player closed down an opponent on the ball', value: (s) => String(s.pressures) },
+  { label: 'Ball recoveries', value: (s) => String(s.ball_recoveries) },
+  { label: 'Goalkeeper saves', value: (s) => String(s.saves) },
+  { label: 'Yellow cards', value: (s) => String(s.yellow_cards) },
+  { label: 'Red cards', value: (s) => String(s.red_cards) },
 ]
+
+/** "433" -> "4-3-3" */
+function formation(f: string | null): string | null {
+  return f ? f.split('').join('-') : null
+}
+
+function Managers({ teams }: { teams: TeamManagers[] }) {
+  if (teams.every((t) => t.managers.length === 0 && !t.formation)) return null
+  const line = (t: TeamManagers) =>
+    [formation(t.formation), t.managers.length ? `Manager: ${t.managers.map((m) => m.name + (m.country ? ` (${m.country})` : '')).join(', ')}` : null]
+      .filter(Boolean)
+      .join(' · ')
+  return (
+    <div className="grid grid-cols-2 gap-4 text-sm text-slate-600" aria-label="Formations and managers">
+      {teams.map((t, i) => (
+        <p key={t.team.id} className={i === 1 ? 'text-right' : undefined}>{line(t)}</p>
+      ))}
+    </div>
+  )
+}
+
+const KIND_LABEL: Record<string, string> = {
+  goal: '⚽ Goal',
+  penalty_goal: '⚽ Penalty',
+  own_goal: '⚽ Own goal',
+  yellow_card: '🟨 Yellow card',
+  second_yellow: '🟨🟥 Second yellow',
+  red_card: '🟥 Red card',
+  sub: '🔁 Substitution',
+}
+
+function Timeline({ entries, homeId }: { entries: TimelineEntry[]; homeId: number }) {
+  if (entries.length === 0) return null
+  const text = (t: TimelineEntry) => {
+    if (t.kind === 'sub') return `${t.other?.name ?? 'Unknown'} on, ${t.player?.name ?? 'unknown'} off${t.detail ? ` (${t.detail})` : ''}`
+    return `${t.player?.name ?? 'Unknown'}${t.detail ? ` (${t.detail})` : ''}`
+  }
+  return (
+    <section aria-labelledby="timeline-h" className="space-y-3">
+      <h2 id="timeline-h" className="text-lg font-semibold">Timeline</h2>
+      <ol className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white text-sm">
+        {entries.map((t, i) => (
+          <li key={i} className={`flex gap-3 px-3 py-1.5 ${t.team.id === homeId ? '' : 'flex-row-reverse text-right'}`}>
+            <span className="w-12 shrink-0 tabular-nums text-slate-500">{displayMinute(t.period, t.minute)}</span>
+            <span className="w-36 shrink-0">{KIND_LABEL[t.kind] ?? t.kind}</span>
+            <span className="min-w-0 flex-1">{text(t)} <span className="text-slate-400">· {t.team.name}</span></span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
 
 function TeamStats({ stats }: { stats: TeamMatchStats[] }) {
   const [home, away] = stats
@@ -132,7 +210,13 @@ function Lineup({ lineup }: { lineup: FootballLineup }) {
         <Link to={`/football/players/${p.player.id}`} className="text-emerald-700 hover:underline">
           {p.player.name}
         </Link>
-        {p.position && <span className="text-xs text-slate-500"> · {p.position}</span>}
+        {p.position && <span className="text-xs text-slate-500"> · {positions(p)}</span>}
+        {p.cards.map((c, i) => (
+          <span key={i} className="ml-1" title={`${c.card_type}${c.reason ? `: ${c.reason}` : ''}${c.clock ? ` (${c.clock})` : ''}`}>
+            {c.card_type === 'Yellow Card' ? '🟨' : c.card_type === 'Second Yellow' ? '🟨🟥' : '🟥'}
+            <span className="sr-only">{c.card_type}</span>
+          </span>
+        ))}
       </span>
       <span className="text-xs tabular-nums text-slate-500">{p.minutes === null ? 'unused' : `${p.minutes}′`}</span>
     </li>
@@ -149,4 +233,10 @@ function Lineup({ lineup }: { lineup: FootballLineup }) {
       )}
     </div>
   )
+}
+
+/** "Left Back → Left Wing" when the player moved during the match. */
+function positions(p: LineupEntry): string {
+  const names = p.positions.map((s) => s.position).filter((n, i, all) => i === 0 || n !== all[i - 1])
+  return names.length > 1 ? names.join(' → ') : (p.position ?? '')
 }

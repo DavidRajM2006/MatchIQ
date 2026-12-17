@@ -21,7 +21,7 @@ function radius(xg: number): number {
   return 0.8 + Math.sqrt(xg) * 3.2
 }
 
-function PitchLines() {
+export function PitchLines() {
   const line = { fill: 'none', stroke: AXIS.line, strokeWidth: 0.4 }
   return (
     <g aria-hidden>

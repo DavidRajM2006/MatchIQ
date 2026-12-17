@@ -9,8 +9,10 @@ from the point of view of the team performing the action.
 """
 
 from datetime import date
+from typing import Any
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -22,9 +24,13 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
+
+# JSONB on PostgreSQL (compact, queryable), plain JSON elsewhere (SQLite in tests).
+Json = JSON().with_variant(JSONB(), "postgresql")
 
 
 class FootballCompetition(Base):
@@ -81,7 +87,14 @@ class FootballMatch(Base):
     away_penalties: Mapped[int | None] = mapped_column(SmallInteger)
     venue_id: Mapped[int | None] = mapped_column(ForeignKey("venue.id"))
     referee: Mapped[str | None] = mapped_column(String(200))
+    referee_country: Mapped[str | None] = mapped_column(String(100))
     data_version: Mapped[str | None] = mapped_column(String(20))
+    shot_fidelity_version: Mapped[str | None] = mapped_column(String(10))
+    xy_fidelity_version: Mapped[str | None] = mapped_column(String(10))
+    group_name: Mapped[str | None] = mapped_column(String(50))  # "Group A"
+    home_formation: Mapped[str | None] = mapped_column(String(10))  # "433", starting XI
+    away_formation: Mapped[str | None] = mapped_column(String(10))
+    has_360: Mapped[bool] = mapped_column(Boolean, default=False)
 
     season: Mapped[FootballSeason] = relationship()
     lineups: Mapped[list["FootballLineupPlayer"]] = relationship(
@@ -131,6 +144,9 @@ class FootballEvent(Base):
     outcome: Mapped[str | None] = mapped_column(String(40))
     under_pressure: Mapped[bool] = mapped_column(Boolean, default=False)
     duration: Mapped[float | None] = mapped_column(Float)
+    # Every other field of the source event, verbatim (type-specific object such as
+    # "pass" or "shot" with its freeze frame, position, timestamp, related events...).
+    details: Mapped[dict[str, Any] | None] = mapped_column(Json)
 
 
 class FootballShot(Base):
@@ -206,3 +222,78 @@ class FootballPlayerMatch(Base):
     interceptions: Mapped[int] = mapped_column(SmallInteger)
     yellow_cards: Mapped[int] = mapped_column(SmallInteger)
     red_cards: Mapped[int] = mapped_column(SmallInteger)
+    through_balls: Mapped[int] = mapped_column(SmallInteger, default=0)
+    carries: Mapped[int] = mapped_column(SmallInteger, default=0)
+    pressures: Mapped[int] = mapped_column(SmallInteger, default=0)
+    ball_recoveries: Mapped[int] = mapped_column(SmallInteger, default=0)
+    clearances: Mapped[int] = mapped_column(SmallInteger, default=0)
+    blocks: Mapped[int] = mapped_column(SmallInteger, default=0)
+    aerials_won: Mapped[int] = mapped_column(SmallInteger, default=0)
+    fouls_committed: Mapped[int] = mapped_column(SmallInteger, default=0)
+    fouls_won: Mapped[int] = mapped_column(SmallInteger, default=0)
+    dispossessed: Mapped[int] = mapped_column(SmallInteger, default=0)
+    saves: Mapped[int] = mapped_column(SmallInteger, default=0)
+    goals_conceded: Mapped[int] = mapped_column(SmallInteger, default=0)
+
+
+class FootballPositionSpell(Base):
+    """Every position a player held in a match, in order (from the lineups)."""
+
+    __tablename__ = "fb_position_spell"
+
+    match_id: Mapped[int] = mapped_column(
+        ForeignKey("fb_match.id", ondelete="CASCADE"), primary_key=True
+    )
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"), primary_key=True)
+    seq: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    position: Mapped[str] = mapped_column(String(50))
+    from_clock: Mapped[str | None] = mapped_column(String(10))  # "MM:SS"
+    to_clock: Mapped[str | None] = mapped_column(String(10))
+    from_period: Mapped[int | None] = mapped_column(SmallInteger)
+    to_period: Mapped[int | None] = mapped_column(SmallInteger)
+    start_reason: Mapped[str | None] = mapped_column(String(60))
+    end_reason: Mapped[str | None] = mapped_column(String(60))
+
+
+class FootballCard(Base):
+    __tablename__ = "fb_card"
+
+    match_id: Mapped[int] = mapped_column(
+        ForeignKey("fb_match.id", ondelete="CASCADE"), primary_key=True
+    )
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"), primary_key=True)
+    seq: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("team.id"))
+    card_type: Mapped[str] = mapped_column(String(30))  # Yellow Card, Second Yellow, Red Card
+    reason: Mapped[str | None] = mapped_column(String(60))
+    period: Mapped[int | None] = mapped_column(SmallInteger)
+    clock: Mapped[str | None] = mapped_column(String(10))  # "MM:SS"
+
+
+class FootballMatchManager(Base):
+    """Managers per team per match. Managers are people (external id "manager-<id>")."""
+
+    __tablename__ = "fb_match_manager"
+
+    match_id: Mapped[int] = mapped_column(
+        ForeignKey("fb_match.id", ondelete="CASCADE"), primary_key=True
+    )
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"), primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("team.id"))
+
+
+class FootballFrame360(Base):
+    """StatsBomb 360: the visible players at one event. players: [[x, y, flags], ...] with
+    flags = 1 teammate + 2 actor + 4 keeper (compact: a match has ~3,500 frames)."""
+
+    __tablename__ = "fb_frame_360"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["match_id", "idx"], ["fb_event.match_id", "fb_event.idx"], ondelete="CASCADE"
+        ),
+    )
+
+    match_id: Mapped[int] = mapped_column(primary_key=True)
+    idx: Mapped[int] = mapped_column(primary_key=True)
+    visible_area: Mapped[list[float]] = mapped_column(Json)
+    players: Mapped[list[list[float]]] = mapped_column(Json)

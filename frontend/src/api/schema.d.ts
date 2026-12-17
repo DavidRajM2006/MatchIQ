@@ -509,7 +509,7 @@ export interface paths {
         };
         /**
          * Get Match
-         * @description Result, team statistics, goals and lineups.
+         * @description Result, managers, formations, team statistics, timeline and lineups.
          */
         get: operations["get_match_api_v1_football_matches__match_id__get"];
         put?: never;
@@ -529,9 +529,49 @@ export interface paths {
         };
         /**
          * Get Shots
-         * @description Every shot with its location and xG (for shot maps and xG timelines).
+         * @description Shots with location and xG; with the event explorer on, each shot's freeze frame.
          */
         get: operations["get_shots_api_v1_football_matches__match_id__shots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/matches/{match_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Events
+         * @description Every event with all of its StatsBomb fields (`details`), in match order.
+         */
+        get: operations["get_events_api_v1_football_matches__match_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/matches/{match_id}/events/{idx}/360": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Event Frame
+         * @description StatsBomb 360: where the visible players stood at this event.
+         */
+        get: operations["get_event_frame_api_v1_football_matches__match_id__events__idx__360_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -925,6 +965,17 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** CardRead */
+        CardRead: {
+            /** Card Type */
+            card_type: string;
+            /** Reason */
+            reason: string | null;
+            /** Period */
+            period: number | null;
+            /** Clock */
+            clock: string | null;
+        };
         /** ChaseMetrics */
         ChaseMetrics: {
             train: components["schemas"]["Period"];
@@ -1043,6 +1094,60 @@ export interface components {
             /** Attribution */
             attribution: string;
         };
+        /** EventPage */
+        EventPage: {
+            /** Items */
+            items: components["schemas"]["EventRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Types */
+            types: {
+                [key: string]: number;
+            };
+        };
+        /** EventRead */
+        EventRead: {
+            /** Idx */
+            idx: number;
+            /** Period */
+            period: number;
+            /** Minute */
+            minute: number;
+            /** Second */
+            second: number;
+            /** Type */
+            type: string;
+            team: components["schemas"]["TeamRef"];
+            player: components["schemas"]["PlayerRef"] | null;
+            /** Position */
+            position: string | null;
+            /** Play Pattern */
+            play_pattern: string | null;
+            /** X */
+            x: number | null;
+            /** Y */
+            y: number | null;
+            /** End X */
+            end_x: number | null;
+            /** End Y */
+            end_y: number | null;
+            /** Outcome */
+            outcome: string | null;
+            /** Under Pressure */
+            under_pressure: boolean;
+            /** Duration */
+            duration: number | null;
+            /** Has 360 */
+            has_360: boolean;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+        };
         /** ExtrasBreakdown */
         ExtrasBreakdown: {
             /** Byes */
@@ -1132,6 +1237,30 @@ export interface components {
             yellow_cards: number;
             /** Red Cards */
             red_cards: number;
+            /** Through Balls */
+            through_balls: number;
+            /** Carries */
+            carries: number;
+            /** Pressures */
+            pressures: number;
+            /** Ball Recoveries */
+            ball_recoveries: number;
+            /** Clearances */
+            clearances: number;
+            /** Blocks */
+            blocks: number;
+            /** Aerials Won */
+            aerials_won: number;
+            /** Fouls Committed */
+            fouls_committed: number;
+            /** Fouls Won */
+            fouls_won: number;
+            /** Dispossessed */
+            dispossessed: number;
+            /** Saves */
+            saves: number;
+            /** Goals Conceded */
+            goals_conceded: number;
             per90: components["schemas"]["Per90"] | null;
             /** Rank */
             rank: number;
@@ -1170,12 +1299,31 @@ export interface components {
             kick_off: string | null;
             /** Referee */
             referee: string | null;
+            /** Referee Country */
+            referee_country: string | null;
+            /** Venue Country */
+            venue_country: string | null;
+            /** Group */
+            group: string | null;
+            /** Teams */
+            teams: components["schemas"]["TeamManagers"][];
             /** Stats */
             stats: components["schemas"]["TeamMatchStats"][];
             /** Goals */
             goals: components["schemas"]["GoalEntry"][];
+            /** Timeline */
+            timeline: components["schemas"]["TimelineEntry"][];
             /** Lineups */
             lineups: components["schemas"]["TeamLineup"][];
+            /** Has 360 */
+            has_360: boolean;
+            /** Event Count */
+            event_count: number;
+            /**
+             * Event Explorer
+             * @default true
+             */
+            event_explorer: boolean;
             source: components["schemas"]["SourceRef"];
         };
         /** FootballMatchSummary */
@@ -1254,6 +1402,42 @@ export interface components {
             top_creators: components["schemas"]["FootballLeader"][];
             source: components["schemas"]["SourceRef"];
         };
+        /** Frame360Read */
+        Frame360Read: {
+            /** Match Id */
+            match_id: number;
+            /** Idx */
+            idx: number;
+            /** Event Type */
+            event_type: string;
+            team: components["schemas"]["TeamRef"];
+            /** Visible Area */
+            visible_area: number[][];
+            /** Players */
+            players: components["schemas"]["FramePlayerRead"][];
+        };
+        /**
+         * FramePlayerRead
+         * @description A player's position at the moment of an event (shot freeze frame or 360 frame).
+         */
+        FramePlayerRead: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Teammate */
+            teammate: boolean;
+            /** Keeper */
+            keeper: boolean;
+            /**
+             * Actor
+             * @default false
+             */
+            actor: boolean;
+            player?: components["schemas"]["PlayerRef"] | null;
+            /** Position */
+            position?: string | null;
+        };
         /** GoalEntry */
         GoalEntry: {
             /** Period */
@@ -1275,6 +1459,8 @@ export interface components {
         GroupTable: {
             /** Name */
             name: string;
+            /** Stage */
+            stage: string;
             /** Standings */
             standings: components["schemas"]["Standing"][];
         };
@@ -1379,6 +1565,21 @@ export interface components {
             started: boolean;
             /** Minutes */
             minutes: number | null;
+            /** Positions */
+            positions: components["schemas"]["PositionSpellRead"][];
+            /** Cards */
+            cards: components["schemas"]["CardRead"][];
+        };
+        /** ManagerRead */
+        ManagerRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Full Name */
+            full_name: string | null;
+            /** Country */
+            country: string | null;
         };
         /** MatchDetail */
         MatchDetail: {
@@ -1620,6 +1821,14 @@ export interface components {
             tackles_won: number;
             /** Interceptions */
             interceptions: number;
+            /** Pressures */
+            pressures: number;
+            /** Ball Recoveries */
+            ball_recoveries: number;
+            /** Clearances */
+            clearances: number;
+            /** Aerials Won */
+            aerials_won: number;
         };
         /** Period */
         Period: {
@@ -1788,6 +1997,30 @@ export interface components {
             yellow_cards: number;
             /** Red Cards */
             red_cards: number;
+            /** Through Balls */
+            through_balls: number;
+            /** Carries */
+            carries: number;
+            /** Pressures */
+            pressures: number;
+            /** Ball Recoveries */
+            ball_recoveries: number;
+            /** Clearances */
+            clearances: number;
+            /** Blocks */
+            blocks: number;
+            /** Aerials Won */
+            aerials_won: number;
+            /** Fouls Committed */
+            fouls_committed: number;
+            /** Fouls Won */
+            fouls_won: number;
+            /** Dispossessed */
+            dispossessed: number;
+            /** Saves */
+            saves: number;
+            /** Goals Conceded */
+            goals_conceded: number;
             per90: components["schemas"]["Per90"] | null;
             competition: components["schemas"]["CompetitionRef"];
             season: components["schemas"]["SeasonRef"];
@@ -1841,7 +2074,48 @@ export interface components {
             yellow_cards: number;
             /** Red Cards */
             red_cards: number;
+            /** Through Balls */
+            through_balls: number;
+            /** Carries */
+            carries: number;
+            /** Pressures */
+            pressures: number;
+            /** Ball Recoveries */
+            ball_recoveries: number;
+            /** Clearances */
+            clearances: number;
+            /** Blocks */
+            blocks: number;
+            /** Aerials Won */
+            aerials_won: number;
+            /** Fouls Committed */
+            fouls_committed: number;
+            /** Fouls Won */
+            fouls_won: number;
+            /** Dispossessed */
+            dispossessed: number;
+            /** Saves */
+            saves: number;
+            /** Goals Conceded */
+            goals_conceded: number;
             per90: components["schemas"]["Per90"] | null;
+        };
+        /** PositionSpellRead */
+        PositionSpellRead: {
+            /** Position */
+            position: string;
+            /** From Clock */
+            from_clock: string | null;
+            /** To Clock */
+            to_clock: string | null;
+            /** From Period */
+            from_period: number | null;
+            /** To Period */
+            to_period: number | null;
+            /** Start Reason */
+            start_reason: string | null;
+            /** End Reason */
+            end_reason: string | null;
         };
         /** ProjectionMetrics */
         ProjectionMetrics: {
@@ -1920,6 +2194,10 @@ export interface components {
             goals: number;
             /** Goals Per Match */
             goals_per_match: number | null;
+            /** Complete */
+            complete: boolean;
+            /** Coverage Note */
+            coverage_note: string | null;
             /** Groups */
             groups: components["schemas"]["GroupTable"][];
             /** Knockout */
@@ -1940,6 +2218,8 @@ export interface components {
             name: string;
             /** Matches */
             matches: number;
+            /** Complete */
+            complete: boolean;
         };
         /** SeasonRef */
         SeasonRef: {
@@ -1978,6 +2258,12 @@ export interface components {
             body_part: string | null;
             /** Shot Type */
             shot_type: string | null;
+            /** Idx */
+            idx: number;
+            /** Match Id */
+            match_id: number;
+            /** Freeze Frame */
+            freeze_frame?: components["schemas"]["FramePlayerRead"][] | null;
         };
         /**
          * SourceRef
@@ -2032,6 +2318,14 @@ export interface components {
             /** Players */
             players: components["schemas"]["LineupEntry"][];
         };
+        /** TeamManagers */
+        TeamManagers: {
+            team: components["schemas"]["TeamRef"];
+            /** Formation */
+            formation: string | null;
+            /** Managers */
+            managers: components["schemas"]["ManagerRead"][];
+        };
         /** TeamMatchStats */
         TeamMatchStats: {
             team: components["schemas"]["TeamRef"];
@@ -2055,6 +2349,24 @@ export interface components {
             corners: number;
             /** Fouls */
             fouls: number;
+            /** Dribbles Completed */
+            dribbles_completed: number;
+            /** Tackles Won */
+            tackles_won: number;
+            /** Interceptions */
+            interceptions: number;
+            /** Clearances */
+            clearances: number;
+            /** Pressures */
+            pressures: number;
+            /** Ball Recoveries */
+            ball_recoveries: number;
+            /** Saves */
+            saves: number;
+            /** Yellow Cards */
+            yellow_cards: number;
+            /** Red Cards */
+            red_cards: number;
         };
         /** TeamProfile */
         TeamProfile: {
@@ -2138,6 +2450,25 @@ export interface components {
             shootouts_won: number;
             /** Shootouts Lost */
             shootouts_lost: number;
+        };
+        /**
+         * TimelineEntry
+         * @description Goals, cards and substitutions in match order.
+         */
+        TimelineEntry: {
+            /** Period */
+            period: number;
+            /** Minute */
+            minute: number;
+            /** Second */
+            second: number;
+            /** Kind */
+            kind: string;
+            team: components["schemas"]["TeamRef"];
+            player: components["schemas"]["PlayerRef"] | null;
+            other: components["schemas"]["PlayerRef"] | null;
+            /** Detail */
+            detail: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -3106,6 +3437,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MatchShots"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_events_api_v1_football_matches__match_id__events_get: {
+        parameters: {
+            query?: {
+                /** @description event types, e.g. Pass, Shot, Pressure */
+                type?: string[];
+                team_id?: number | null;
+                player_id?: number | null;
+                period?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_event_frame_api_v1_football_matches__match_id__events__idx__360_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+                idx: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Frame360Read"];
                 };
             };
             /** @description Validation Error */

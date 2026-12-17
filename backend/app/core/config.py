@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     # Trained prediction models (created by `python -m app.cricket.ml`; not committed).
     model_dir: Path = Path(__file__).resolve().parents[2] / "models"
 
+    # Football event explorer: every event's StatsBomb fields and 360 frames. Fine for
+    # personal use; turn it off on a public server, where it would let anyone copy the
+    # dataset (the StatsBomb user agreement forbids redistribution).
+    football_event_explorer: bool = True
+
     # AI assistant (Claude API). Credentials: `ant auth login` on this machine, or an API key
     # here / in the environment (the usual choice on a server). Never commit a key.
     assistant_enabled: bool = True

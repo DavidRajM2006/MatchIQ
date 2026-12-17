@@ -104,6 +104,8 @@ def test_lineups_starters_first_with_minutes(client: TestClient, db: Session) ->
         "position": None,
         "started": False,
         "minutes": None,
+        "positions": [],
+        "cards": [],
     }
 
 
