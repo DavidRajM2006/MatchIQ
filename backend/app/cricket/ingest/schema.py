@@ -100,8 +100,15 @@ class Extras(_Model):
 
 
 class Fielder(_Model):
-    name: str
+    # Cricsheet omits the name when an unidentified substitute took the catch.
+    name: str | None = None
     substitute: bool = False
+
+    @model_validator(mode="after")
+    def _named_or_substitute(self) -> Self:
+        if self.name is None and not self.substitute:
+            raise ValueError("fielder has no name and is not marked as a substitute")
+        return self
 
 
 class Wicket(_Model):
@@ -167,9 +174,16 @@ class MatchFile(_Model):
         for name in (self.info.toss.winner, self.info.outcome.winner, self.info.outcome.eliminator):
             if name is not None and name not in teams:
                 raise ValueError(f"team {name!r} is not one of {sorted(teams)}")
+        seen: dict[str, str] = {}
         for team, players in self.info.players.items():
             if team not in teams:
                 raise ValueError(f"players listed for unknown team {team!r}")
+            for p in players:
+                # Two different people with the same name in one match cannot be told apart
+                # in the ball-by-ball data, so their statistics would be mixed up.
+                if p in seen and seen[p] != team:
+                    raise ValueError(f"ambiguous player name {p!r} appears in both teams")
+                seen[p] = team
             for p in players:
                 if p not in known:
                     raise ValueError(f"player {p!r} missing from registry")

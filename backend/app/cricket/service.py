@@ -136,11 +136,13 @@ def scorecard(db: Session, match_id: int) -> Scorecard:
     m = _get_match_or_404(db, match_id)
     teams = repo.teams_by_id(db, _team_ids(m))
     squads = repo.squads(db, m.id)
+    ids = {name: pid for players in squads.values() for pid, name in players}
     bpo = m.balls_per_over
     result = []
     for inn in repo.innings_for_match(db, m.id):
         xi = [name for _, name in squads.get(inn.batting_team_id, [])]
         card = build_innings_card(repo.delivery_rows(db, inn.id), xi, bpo)
+        inn_penalty = inn.penalty_runs_pre + inn.penalty_runs_post
         result.append(
             InningsScorecard(
                 number=inn.number,
@@ -148,7 +150,8 @@ def scorecard(db: Session, match_id: int) -> Scorecard:
                 is_super_over=inn.is_super_over,
                 declared=inn.declared,
                 forfeited=inn.forfeited,
-                total=card.total,
+                # Innings-level penalty runs belong to this innings' total (Law 41.17).
+                total=card.total + inn_penalty,
                 wickets=card.wickets,
                 overs=card.overs(bpo),
                 target_runs=inn.target_runs,
@@ -159,11 +162,12 @@ def scorecard(db: Session, match_id: int) -> Scorecard:
                     legbyes=card.extras.legbyes,
                     wides=card.extras.wides,
                     noballs=card.extras.noballs,
-                    penalty=card.extras.penalty,
-                    total=card.extras.total,
+                    penalty=card.extras.penalty + inn_penalty,
+                    total=card.extras.total + inn_penalty,
                 ),
                 batting=[
                     BattingEntry(
+                        player_id=ids.get(b.name),
                         name=b.name,
                         dismissal=b.dismissal,
                         runs=b.runs,
@@ -177,6 +181,7 @@ def scorecard(db: Session, match_id: int) -> Scorecard:
                 did_not_bat=card.did_not_bat,
                 bowling=[
                     BowlingEntry(
+                        player_id=ids.get(b.name),
                         name=b.name,
                         overs=b.overs(bpo),
                         maidens=b.maidens,

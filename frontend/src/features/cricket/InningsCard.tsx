@@ -1,6 +1,16 @@
+import { Link } from 'react-router'
 import type { BattingEntry, BowlingEntry, InningsScorecard } from '../../api/types'
 import { type Column, DataTable } from '../../components/DataTable'
 import { formatNumber, inningsTitle } from '../../lib/format'
+
+function PlayerName({ id, name }: { id: number | null; name: string }) {
+  if (id === null) return <span className="font-medium">{name}</span>
+  return (
+    <Link to={`/cricket/players/${id}`} className="font-medium text-slate-900 hover:text-emerald-700 hover:underline">
+      {name}
+    </Link>
+  )
+}
 
 const battingColumns: Column<BattingEntry>[] = [
   {
@@ -8,7 +18,7 @@ const battingColumns: Column<BattingEntry>[] = [
     header: 'Batter',
     render: (b) => (
       <div>
-        <span className="font-medium">{b.name}</span>
+        <PlayerName id={b.player_id} name={b.name} />
         <span className="block text-xs text-slate-500">{b.dismissal}</span>
       </div>
     ),
@@ -27,7 +37,7 @@ const battingColumns: Column<BattingEntry>[] = [
 ]
 
 const bowlingColumns: Column<BowlingEntry>[] = [
-  { key: 'name', header: 'Bowler', render: (b) => <span className="font-medium">{b.name}</span> },
+  { key: 'name', header: 'Bowler', render: (b) => <PlayerName id={b.player_id} name={b.name} /> },
   { key: 'o', header: 'O', align: 'right', hint: 'Overs', render: (b) => b.overs },
   { key: 'm', header: 'M', align: 'right', hint: 'Maidens', render: (b) => b.maidens },
   { key: 'r', header: 'R', align: 'right', hint: 'Runs conceded', render: (b) => b.runs },
@@ -92,8 +102,8 @@ export function InningsCard({ innings: inn }: { innings: InningsScorecard }) {
       )}
       {(inn.penalty_runs_pre > 0 || inn.penalty_runs_post > 0) && (
         <p className="px-4 py-2 text-xs text-amber-800">
-          Penalty runs recorded for this innings (not included in the total above): before{' '}
-          {inn.penalty_runs_pre}, after {inn.penalty_runs_post}.
+          Includes penalty runs awarded to the batting side outside the over-by-over record:{' '}
+          {inn.penalty_runs_pre + inn.penalty_runs_post} (shown under extras).
         </p>
       )}
 

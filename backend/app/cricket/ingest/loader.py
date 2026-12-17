@@ -19,6 +19,7 @@ from app.cricket.models import (
     CricketWicket,
     CricketWicketFielder,
 )
+from app.cricket.stats import refresh_match_stats
 from app.shared.models import DataKind, DataSource, Person, Team, Venue
 
 SOURCE_SLUG = "cricsheet"
@@ -200,7 +201,7 @@ def load_match(db: Session, resolver: Resolver, external_id: str, data: MatchFil
                 for w in d.wickets:
                     wicket = CricketWicket(player_out_id=pid(w.player_out), kind=w.kind)
                     for f in w.fielders:
-                        fielder_pid = pid(f.name) if f.name in registry else None
+                        fielder_pid = pid(f.name) if f.name and f.name in registry else None
                         wicket.fielders.append(
                             CricketWicketFielder(
                                 person_id=fielder_pid, name=f.name, is_substitute=f.substitute
@@ -212,4 +213,5 @@ def load_match(db: Session, resolver: Resolver, external_id: str, data: MatchFil
 
     db.add(match)
     db.flush()
+    refresh_match_stats(db, match.id)  # keep the summary tables in step with deliveries
     return result

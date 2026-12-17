@@ -1,11 +1,13 @@
 import { type ReactNode, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
-import { useMatch, useScorecard } from '../../api/hooks'
-import type { MatchDetail, SourceRef } from '../../api/types'
+import { useMatch, useProgression, useScorecard } from '../../api/hooks'
+import type { MatchDetail } from '../../api/types'
+import { Attribution } from '../../components/Attribution'
 import { ErrorState, Loading } from '../../components/Feedback'
 import { SourceBadge } from '../../components/SourceBadge'
 import { formatDateRange, GENDER_LABEL, inningsTitle } from '../../lib/format'
+import { ManhattanCharts, WormChart } from './charts/MatchCharts'
 import { InningsCard } from './InningsCard'
 
 export function MatchDetailPage() {
@@ -69,8 +71,28 @@ function MatchDetailView({ id }: { id: number }) {
         )}
       </section>
 
+      <MatchCharts id={id} />
+
       <Attribution source={m.source} />
     </div>
+  )
+}
+
+function MatchCharts({ id }: { id: number }) {
+  const progression = useProgression(id)
+  if (progression.isPending) return <Loading label="Loading charts…" />
+  if (progression.isError) return <ErrorState error={progression.error} />
+  // Super overs are one-over tie-breakers; they would distort the match charts.
+  const innings = progression.data.innings.filter((i) => !i.is_super_over && i.overs.length > 0)
+  if (innings.length === 0) return null
+  return (
+    <section aria-labelledby="charts-heading" className="space-y-4">
+      <h2 id="charts-heading" className="text-lg font-semibold">
+        Match charts
+      </h2>
+      <WormChart innings={innings} />
+      <ManhattanCharts innings={innings} />
+    </section>
   )
 }
 
@@ -112,13 +134,5 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <dt className="w-16 shrink-0 text-slate-500">{label}</dt>
       <dd>{children}</dd>
     </div>
-  )
-}
-
-export function Attribution({ source }: { source: SourceRef }) {
-  return (
-    <p className="border-t border-slate-200 pt-4 text-xs text-slate-500">
-      <span className="font-medium">Source: {source.name}.</span> {source.attribution}
-    </p>
   )
 }

@@ -2,19 +2,34 @@
 // cancelling requests that are no longer needed (e.g. when a filter changes quickly).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { apiGet } from './client'
-import type { DataSource, MatchDetail, MatchPage, Scorecard, Team } from './types'
+import type {
+  BattingLeader,
+  BowlingLeader,
+  DataSource,
+  HeadToHead,
+  MatchDetail,
+  MatchPage,
+  MatchProgression,
+  PlayerInnings,
+  PlayerProfile,
+  PlayerSearchResult,
+  Scorecard,
+  Team,
+} from './types'
 
 export interface MatchFilters {
   match_type?: string
   gender?: string
   team_id?: number
+  opponent_id?: number
   season?: string
   limit: number
   offset: number
 }
 
-export function useMatches(filters: MatchFilters) {
+export function useMatches(filters: MatchFilters, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['cricket', 'matches', filters],
     queryFn: ({ signal }) => apiGet<MatchPage>('/cricket/matches', { ...filters }, signal),
     placeholderData: keepPreviousData, // keep the old page visible while the next loads
@@ -57,5 +72,89 @@ export function useSources() {
     queryKey: ['sources'],
     queryFn: ({ signal }) => apiGet<DataSource[]>('/sources', {}, signal),
     staleTime: 60 * 60_000,
+  })
+}
+
+// ------------------------------------------------------------------ players & analytics
+
+export interface StatsFilters {
+  match_type?: string
+  gender?: string
+  season?: string
+  team_id?: number
+}
+
+export function usePlayerSearch(q: string) {
+  const term = q.trim()
+  return useQuery({
+    queryKey: ['cricket', 'player-search', term],
+    queryFn: ({ signal }) =>
+      apiGet<PlayerSearchResult[]>('/cricket/players', { q: term, limit: 10 }, signal),
+    enabled: term.length >= 2,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function usePlayer(id: number | undefined, filters: StatsFilters = {}) {
+  return useQuery({
+    queryKey: ['cricket', 'player', id, filters],
+    queryFn: ({ signal }) => apiGet<PlayerProfile>(`/cricket/players/${id}`, { ...filters }, signal),
+    enabled: id !== undefined,
+  })
+}
+
+export function usePlayerInnings(id: number, filters: StatsFilters = {}, limit = 20) {
+  return useQuery({
+    queryKey: ['cricket', 'player-innings', id, filters, limit],
+    queryFn: ({ signal }) =>
+      apiGet<PlayerInnings>(`/cricket/players/${id}/innings`, { ...filters, limit }, signal),
+  })
+}
+
+export interface LeaderQuery extends StatsFilters {
+  sort: string
+  min_innings: number
+  limit: number
+}
+
+export function useBattingLeaders(q: LeaderQuery, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ['cricket', 'leaders', 'batting', q],
+    queryFn: ({ signal }) => apiGet<BattingLeader[]>('/cricket/leaders/batting', { ...q }, signal),
+    placeholderData: keepPreviousData,
+    staleTime: 10 * 60_000,
+  })
+}
+
+export function useBowlingLeaders(q: LeaderQuery, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ['cricket', 'leaders', 'bowling', q],
+    queryFn: ({ signal }) => apiGet<BowlingLeader[]>('/cricket/leaders/bowling', { ...q }, signal),
+    placeholderData: keepPreviousData,
+    staleTime: 10 * 60_000,
+  })
+}
+
+export function useHeadToHead(teamId?: number, opponentId?: number, matchType?: string) {
+  return useQuery({
+    queryKey: ['cricket', 'h2h', teamId, opponentId, matchType],
+    queryFn: ({ signal }) =>
+      apiGet<HeadToHead>(
+        `/cricket/teams/${teamId}/head-to-head`,
+        { opponent_id: opponentId, match_type: matchType },
+        signal,
+      ),
+    enabled: teamId !== undefined && opponentId !== undefined && teamId !== opponentId,
+  })
+}
+
+export function useProgression(matchId: number) {
+  return useQuery({
+    queryKey: ['cricket', 'progression', matchId],
+    queryFn: ({ signal }) =>
+      apiGet<MatchProgression>(`/cricket/matches/${matchId}/progression`, {}, signal),
   })
 }

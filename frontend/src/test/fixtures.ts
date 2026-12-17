@@ -1,5 +1,16 @@
 // Synthetic API responses for UI tests. Invented teams and players — not real statistics.
-import type { MatchDetail, MatchPage, Scorecard, SourceRef } from '../api/types'
+import type {
+  BattingLeader,
+  BowlingLeader,
+  HeadToHead,
+  MatchDetail,
+  MatchPage,
+  MatchProgression,
+  PlayerInnings,
+  PlayerProfile,
+  Scorecard,
+  SourceRef,
+} from '../api/types'
 
 export const source: SourceRef = {
   slug: 'cricsheet',
@@ -66,12 +77,12 @@ export const scorecard: Scorecard = {
       overs: '3.0',
       extras: { byes: 2, legbyes: 1, wides: 1, noballs: 1, penalty: 0, total: 5 },
       batting: [
-        { name: 'A1', dismissal: 'run out (B2)', runs: 4, balls: 3, fours: 1, sixes: 0, strike_rate: 133.33 },
-        { name: 'A3', dismissal: 'not out', runs: 7, balls: 3, fours: 0, sixes: 1, strike_rate: 233.33 },
+        { player_id: 11, name: 'A1', dismissal: 'run out (B2)', runs: 4, balls: 3, fours: 1, sixes: 0, strike_rate: 133.33 },
+        { player_id: 13, name: 'A3', dismissal: 'not out', runs: 7, balls: 3, fours: 0, sixes: 1, strike_rate: 233.33 },
       ],
       did_not_bat: ['A6'],
       bowling: [
-        { name: 'B3', overs: '2.0', maidens: 1, runs: 13, wickets: 1, economy: 6.5, wides: 1, noballs: 1 },
+        { player_id: 23, name: 'B3', overs: '2.0', maidens: 1, runs: 13, wickets: 1, economy: 6.5, wides: 1, noballs: 1 },
       ],
     },
     {
@@ -84,10 +95,10 @@ export const scorecard: Scorecard = {
       target_runs: 21,
       extras: { byes: 0, legbyes: 0, wides: 0, noballs: 0, penalty: 0, total: 0 },
       batting: [
-        { name: 'B1', dismissal: 'not out', runs: 22, balls: 4, fours: 1, sixes: 3, strike_rate: 550 },
+        { player_id: 21, name: 'B1', dismissal: 'not out', runs: 22, balls: 4, fours: 1, sixes: 3, strike_rate: 550 },
       ],
       bowling: [
-        { name: 'A1', overs: '0.4', maidens: 0, runs: 22, wickets: 0, economy: 33, wides: 0, noballs: 0 },
+        { player_id: 11, name: 'A1', overs: '0.4', maidens: 0, runs: 22, wickets: 0, economy: 33, wides: 0, noballs: 0 },
       ],
     },
   ],
@@ -112,4 +123,86 @@ export const matchPage: MatchPage = {
   total: 45,
   limit: 20,
   offset: 0,
+}
+
+// --------------------------------------------------------------- players & analytics
+
+const battingT20 = {
+  match_type: 'T20',
+  matches: 10,
+  innings: 9,
+  not_outs: 1,
+  runs: 300,
+  balls: 240,
+  highest_score: '88*',
+  average: 37.5,
+  strike_rate: 125,
+  hundreds: 0,
+  fifties: 3,
+  ducks: 1,
+  fours: 30,
+  sixes: 8,
+}
+
+export function playerProfile(id: number, name: string, overrides: Partial<typeof battingT20> = {}): PlayerProfile {
+  return {
+    id,
+    name,
+    gender: 'male',
+    matches: 10,
+    first_match: '2025-01-01',
+    last_match: '2026-01-02',
+    teams: [{ team: alpha, matches: 10 }],
+    batting: [{ ...battingT20, ...overrides }],
+    bowling: [],
+    source,
+  }
+}
+
+export const playerInnings: PlayerInnings = {
+  batting: [
+    { match_id: 7, date: '2026-01-02', match_type: 'T20', opponent: beta, runs: 88, balls: 50, fours: 9, sixes: 3, not_out: true },
+    { match_id: 6, date: '2025-12-20', match_type: 'T20', opponent: beta, runs: 0, balls: 2, fours: 0, sixes: 0, not_out: false },
+  ],
+  bowling: [],
+}
+
+export const battingLeaders: BattingLeader[] = [
+  { rank: 1, player: { id: 11, name: 'A1' }, innings: 9, runs: 300, balls: 240, not_outs: 1, highest: 88, average: 37.5, strike_rate: 125, hundreds: 0, fifties: 3, fours: 30, sixes: 8 },
+]
+
+export const bowlingLeaders: BowlingLeader[] = [
+  { rank: 1, player: { id: 23, name: 'B3' }, innings: 8, balls: 180, overs: '30.0', runs: 210, wickets: 12, average: 17.5, economy: 7, strike_rate: 15, five_wickets: 0 },
+]
+
+export const headToHead: HeadToHead = {
+  team: alpha,
+  opponent: beta,
+  played: 5,
+  won: 2,
+  lost: 2,
+  tied: 1,
+  drawn: 0,
+  no_result: 0,
+}
+
+export const progression: MatchProgression = {
+  match_id: 7,
+  innings: [
+    {
+      number: 1,
+      batting_team: alpha,
+      is_super_over: false,
+      overs: [
+        { over: 1, runs: 14, wickets: 2, cumulative_runs: 14, cumulative_wickets: 2 },
+        { over: 2, runs: 6, wickets: 0, cumulative_runs: 20, cumulative_wickets: 2 },
+      ],
+    },
+    {
+      number: 2,
+      batting_team: beta,
+      is_super_over: false,
+      overs: [{ over: 1, runs: 22, wickets: 0, cumulative_runs: 22, cumulative_wickets: 0 }],
+    },
+  ],
 }

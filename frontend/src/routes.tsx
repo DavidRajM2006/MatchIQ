@@ -2,7 +2,10 @@ import { QueryClient } from '@tanstack/react-query'
 import type { RouteObject } from 'react-router'
 import { ApiError } from './api/client'
 import { Layout } from './components/Layout'
-import { MatchDetailPage } from './features/cricket/MatchDetailPage'
+import { ComparePage } from './features/cricket/ComparePage'
+import { CricketLayout } from './features/cricket/CricketLayout'
+import { HeadToHeadPage } from './features/cricket/HeadToHeadPage'
+import { LeadersPage } from './features/cricket/LeadersPage'
 import { MatchListPage } from './features/cricket/MatchListPage'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { SourcesPage } from './pages/SourcesPage'
@@ -12,8 +15,25 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/cricket', element: <MatchListPage /> },
-      { path: '/cricket/matches/:matchId', element: <MatchDetailPage /> },
+      {
+        path: '/cricket',
+        element: <CricketLayout />,
+        children: [
+          { index: true, element: <MatchListPage /> },
+          // Pages with charts are code-split: the charting library loads only when needed.
+          {
+            path: 'matches/:matchId',
+            lazy: () => import('./features/cricket/MatchDetailPage').then((m) => ({ Component: m.MatchDetailPage })),
+          },
+          {
+            path: 'players/:playerId',
+            lazy: () => import('./features/cricket/PlayerPage').then((m) => ({ Component: m.PlayerPage })),
+          },
+          { path: 'leaders', element: <LeadersPage /> },
+          { path: 'compare', element: <ComparePage /> },
+          { path: 'head-to-head', element: <HeadToHeadPage /> },
+        ],
+      },
       { path: '/sources', element: <SourcesPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

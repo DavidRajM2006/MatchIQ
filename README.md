@@ -6,6 +6,7 @@ ML-based statistical estimates and an AI analytics assistant.
 - Architecture & roadmap: [docs/architecture.md](docs/architecture.md)
 - Decisions: [docs/adr/](docs/adr/)
 - Data sources & policy: [docs/data-sources.md](docs/data-sources.md)
+- How cricket statistics are calculated: [docs/cricket-statistics.md](docs/cricket-statistics.md)
 
 ## Status
 | Milestone | State |
@@ -13,7 +14,8 @@ ML-based statistical estimates and an AI analytics assistant.
 | M0 Project setup | done |
 | M1 Backend core (config, DB, errors, health, `/sources`, migrations, tests) | done |
 | M2 Cricket ingestion (Cricsheet) + match/scorecard endpoints | done |
-| M3 Frontend shell + cricket match list & scorecard pages | done (in review) |
+| M3 Frontend shell + cricket match list & scorecard pages | done |
+| M5 Cricket analytics: players, leaderboards, comparisons, head-to-head, charts | done (in review) |
 | M4 Football ingestion (StatsBomb) + endpoints + pages | next |
 
 ## Backend — local setup (Windows, Git Bash)
@@ -73,5 +75,11 @@ Re-running is safe: unchanged matches are skipped, corrected ones (higher `meta.
 - `GET /api/v1/cricket/matches/{id}/scorecard` — batting & bowling cards derived from ball-by-ball data
 - `GET /api/v1/cricket/teams?gender=&q=`
 - `GET /api/v1/cricket/seasons?match_type=&gender=`
+- `GET /api/v1/cricket/players?q=` — player search
+- `GET /api/v1/cricket/players/{id}` — career batting & bowling per format (filters: `match_type`, `gender`, `season`, `team_id`)
+- `GET /api/v1/cricket/players/{id}/innings` — most recent innings (form)
+- `GET /api/v1/cricket/leaders/batting|bowling` — `sort`, `min_innings`, `limit` + the same filters
+- `GET /api/v1/cricket/teams/{id}/head-to-head?opponent_id=&match_type=`
+- `GET /api/v1/cricket/matches/{id}/progression` — runs & wickets per over (charts)
 
 All errors use `application/problem+json` (RFC 7807).

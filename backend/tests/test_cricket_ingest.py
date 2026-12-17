@@ -88,8 +88,25 @@ def test_real_cricsheet_file_loads(db: Session) -> None:
         (lambda m: m["info"]["outcome"].update(result="draw"), "exactly one"),
         (lambda m: m["info"]["toss"].update(winner="Gamma XI"), "Gamma XI"),
         (lambda m: m["meta"].update(data_version="2.0.0"), "data_version"),
+        (lambda m: m["info"]["players"]["Beta XI"].__setitem__(5, "A1"), "both teams"),
+        (
+            lambda m: m["innings"][0]["overs"][0]["deliveries"][4]["wickets"][0].update(
+                fielders=[{}]
+            ),
+            "no name",
+        ),
     ],
-    ids=["runs", "extras", "wicket-kind", "registry", "outcome", "toss-team", "version"],
+    ids=[
+        "runs",
+        "extras",
+        "wicket-kind",
+        "registry",
+        "outcome",
+        "toss-team",
+        "version",
+        "same-name",
+        "fielder",
+    ],
 )
 def test_invalid_files_are_rejected(mutate: Any, message: str) -> None:
     raw = synthetic_match()

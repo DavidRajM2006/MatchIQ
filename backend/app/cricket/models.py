@@ -65,7 +65,7 @@ class CricketMatch(Base):
     match_type: Mapped[str] = mapped_column(String(10), index=True)  # Test, ODI, T20, IT20...
     gender: Mapped[str] = mapped_column(String(20))
     team_type: Mapped[str] = mapped_column(String(20))  # international | club
-    season: Mapped[str] = mapped_column(String(20))
+    season: Mapped[str] = mapped_column(String(20), index=True)
     start_date: Mapped[date] = mapped_column(Date, index=True)
     end_date: Mapped[date] = mapped_column(Date)
     event_name: Mapped[str | None] = mapped_column(String(300))
@@ -150,7 +150,7 @@ class CricketDelivery(Base):
     over_number: Mapped[int] = mapped_column(SmallInteger)  # 0-based, as in the source
     ball_in_over: Mapped[int] = mapped_column(SmallInteger)  # 1-based sequence incl. extras
     batter_id: Mapped[int] = mapped_column(ForeignKey("person.id"), index=True)
-    non_striker_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    non_striker_id: Mapped[int] = mapped_column(ForeignKey("person.id"), index=True)
     bowler_id: Mapped[int] = mapped_column(ForeignKey("person.id"), index=True)
     runs_batter: Mapped[int] = mapped_column(SmallInteger)
     runs_total: Mapped[int] = mapped_column(SmallInteger)
@@ -174,7 +174,7 @@ class CricketWicket(Base):
     delivery_id: Mapped[int] = mapped_column(
         ForeignKey("cr_delivery.id", ondelete="CASCADE"), index=True
     )
-    player_out_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    player_out_id: Mapped[int] = mapped_column(ForeignKey("person.id"), index=True)
     kind: Mapped[str] = mapped_column(String(30))
 
     fielders: Mapped[list["CricketWicketFielder"]] = relationship(
@@ -191,5 +191,48 @@ class CricketWicketFielder(Base):
     )
     # Null when the source names a fielder it has no registry id for (rare, e.g. some subs).
     person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
-    name: Mapped[str] = mapped_column(String(200))
+    # Null when an unidentified substitute took the catch (shown as "sub").
+    name: Mapped[str | None] = mapped_column(String(200))
     is_substitute: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+# --------------------------------------------------------------------------- summary tables
+# Derived from cr_delivery by app.cricket.stats.refresh_match_stats() whenever a match is
+# imported, so career statistics and leaderboards don't re-scan millions of deliveries per
+# request. They hold no information of their own: they can always be rebuilt
+# (`python -m app.cricket.ingest --rebuild-stats`).
+
+
+class CricketBattingInnings(Base):
+    """One row per batter per innings in which they batted."""
+
+    __tablename__ = "cr_batting_innings"
+
+    innings_id: Mapped[int] = mapped_column(
+        ForeignKey("cr_innings.id", ondelete="CASCADE"), primary_key=True
+    )
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"), primary_key=True, index=True)
+    match_id: Mapped[int] = mapped_column(ForeignKey("cr_match.id", ondelete="CASCADE"), index=True)
+    runs: Mapped[int] = mapped_column(SmallInteger)
+    balls: Mapped[int] = mapped_column(SmallInteger)
+    fours: Mapped[int] = mapped_column(SmallInteger)
+    sixes: Mapped[int] = mapped_column(SmallInteger)
+    dismissed: Mapped[bool] = mapped_column(Boolean)
+
+
+class CricketBowlingInnings(Base):
+    """One row per bowler per innings in which they bowled."""
+
+    __tablename__ = "cr_bowling_innings"
+
+    innings_id: Mapped[int] = mapped_column(
+        ForeignKey("cr_innings.id", ondelete="CASCADE"), primary_key=True
+    )
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"), primary_key=True, index=True)
+    match_id: Mapped[int] = mapped_column(ForeignKey("cr_match.id", ondelete="CASCADE"), index=True)
+    balls: Mapped[int] = mapped_column(SmallInteger)  # legal deliveries
+    runs: Mapped[int] = mapped_column(SmallInteger)  # conceded
+    wickets: Mapped[int] = mapped_column(SmallInteger)
+    maidens: Mapped[int] = mapped_column(SmallInteger)
+    wides: Mapped[int] = mapped_column(SmallInteger)
+    noballs: Mapped[int] = mapped_column(SmallInteger)

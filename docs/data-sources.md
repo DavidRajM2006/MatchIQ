@@ -29,7 +29,13 @@ recorded here when the source is actually imported.
 - Format: JSON v1.x (https://cricsheet.org/format/json/); files with other major versions are rejected.
 - Identity: people and venues are keyed by Cricsheet registry ids, never by name.
 - Imported: match info, outcome, squads, innings, every delivery, wickets and fielders,
-  innings-level penalty runs (exposed separately, not added to totals).
+  innings-level penalty runs (added to that innings' total and shown under extras — verified
+  against the stated result margins of matches where they occur).
+- Rejected on import (reported, not guessed): files where two different players in one
+  match share a name (their deliveries can't be told apart), e.g. match 1229824.
+- Known source discrepancies: in a handful of matches (e.g. 1318396, 1536405, 1495657,
+  1506668) the stated winning margin differs by 1 run from the totals implied by the
+  ball-by-ball record. MatchIQ shows the ball-by-ball totals and the stated result as-is.
 - Not imported yet: officials, player of the match, DRS reviews, powerplays,
   substitutions/replacements, bowl-outs, miscounted overs.
 - Note: Cricsheet withholds some matches; coverage is whatever the downloaded archive contains.

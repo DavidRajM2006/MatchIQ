@@ -19,11 +19,14 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.db import get_sessionmaker
 from app.cricket.ingest.loader import LoadResult, Resolver, get_or_create_source, load_match
 from app.cricket.ingest.schema import MatchFile
+from app.cricket.models import CricketMatch
+from app.cricket.stats import refresh_match_stats
 
 log = logging.getLogger("matchiq.ingest.cricsheet")
 
@@ -54,10 +57,19 @@ def iter_match_files(paths: list[Path]) -> Iterator[tuple[str, bytes]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("paths", nargs="+", type=Path)
+    parser.add_argument("paths", nargs="*", type=Path)
+    parser.add_argument(
+        "--rebuild-stats",
+        action="store_true",
+        help="recompute the per-innings summary tables for every imported match",
+    )
     parser.add_argument("--limit", type=int, default=None, help="stop after N matches")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    if args.rebuild_stats:
+        return rebuild_stats()
+    if not args.paths:
+        parser.error("give at least one .zip, .json or folder (or --rebuild-stats)")
 
     session = get_sessionmaker()()
     counts: Counter[str] = Counter()
@@ -88,6 +100,22 @@ def main(argv: list[str] | None = None) -> int:
         ", ".join(f"{k}={counts[k]}" for k in [*LoadResult, "failed"]),
     )
     return 1 if counts["failed"] else 0
+
+
+def rebuild_stats() -> int:
+    session = get_sessionmaker()()
+    try:
+        ids = list(session.scalars(select(CricketMatch.id).order_by(CricketMatch.id)))
+        for n, match_id in enumerate(ids, start=1):
+            refresh_match_stats(session, match_id)
+            if n % 200 == 0:
+                session.commit()
+                log.info("rebuilt %d/%d matches", n, len(ids))
+        session.commit()
+        log.info("rebuilt summary statistics for %d matches", len(ids))
+    finally:
+        session.close()
+    return 0
 
 
 if __name__ == "__main__":

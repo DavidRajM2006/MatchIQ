@@ -1,13 +1,28 @@
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
+from app.core.errors import AppError
 from app.core.pagination import Page, PageParams, page_params
+from app.cricket import analytics, service
 from app.cricket import repository as repo
-from app.cricket import service
-from app.cricket.schemas import MatchDetail, MatchSummary, Scorecard, TeamRead
+from app.cricket.schemas import (
+    BattingLeader,
+    BowlingLeader,
+    HeadToHead,
+    MatchDetail,
+    MatchProgression,
+    MatchSummary,
+    PlayerInnings,
+    PlayerProfile,
+    PlayerSearchResult,
+    Scorecard,
+    TeamRead,
+)
+from app.cricket.stats import StatsFilters
 
 router = APIRouter(prefix="/cricket", tags=["cricket"])
 
@@ -19,6 +34,7 @@ def list_matches(
     match_type: str | None = Query(None, max_length=10, examples=["T20"]),
     gender: str | None = Query(None, max_length=20, examples=["female"]),
     team_id: int | None = Query(None, ge=1),
+    opponent_id: int | None = Query(None, ge=1, description="requires team_id"),
     season: str | None = Query(None, max_length=20, examples=["2024/25"]),
     date_from: date | None = None,
     date_to: date | None = None,
@@ -26,7 +42,15 @@ def list_matches(
     db: Session = Depends(get_db),
 ) -> Page[MatchSummary]:
     """Matches, newest first. All filters are optional and combine with AND."""
-    filters = repo.MatchFilters(match_type, gender, team_id, season, date_from, date_to)
+    filters = repo.MatchFilters(
+        match_type=match_type,
+        gender=gender,
+        team_id=team_id,
+        season=season,
+        opponent_id=opponent_id,
+        date_from=date_from,
+        date_to=date_to,
+    )
     rows, total = repo.list_matches(db, filters, page.limit, page.offset)
     return Page(
         items=service.summarize_matches(db, rows),
@@ -64,3 +88,88 @@ def list_seasons(
 ) -> list[str]:
     """Seasons that have at least one imported match (for filter dropdowns)."""
     return repo.list_seasons(db, match_type, gender)
+
+
+# ------------------------------------------------------------------- players & analytics
+
+PlayerId = Path(ge=1, le=2**31 - 1)
+LeaderLimit = Query(20, ge=1, le=100)
+
+
+def stats_filters(
+    match_type: str | None = Query(None, max_length=10, examples=["T20"]),
+    gender: str | None = Query(None, max_length=20),
+    season: str | None = Query(None, max_length=20),
+    team_id: int | None = Query(None, ge=1, description="only innings played for this team"),
+) -> StatsFilters:
+    return StatsFilters(match_type=match_type, gender=gender, season=season, team_id=team_id)
+
+
+@router.get("/players", response_model=list[PlayerSearchResult])
+def search_players(
+    q: str = Query(min_length=2, max_length=60, description="name contains"),
+    limit: int = Query(20, ge=1, le=50),
+    db: Session = Depends(get_db),
+) -> list[PlayerSearchResult]:
+    return analytics.search_players(db, q, limit)
+
+
+@router.get("/players/{player_id}", response_model=PlayerProfile)
+def get_player(
+    player_id: int = PlayerId,
+    f: StatsFilters = Depends(stats_filters),
+    db: Session = Depends(get_db),
+) -> PlayerProfile:
+    """Career batting and bowling, one row per format. Filters narrow the career."""
+    return analytics.player_profile(db, player_id, f)
+
+
+@router.get("/players/{player_id}/innings", response_model=PlayerInnings)
+def get_player_innings(
+    player_id: int = PlayerId,
+    limit: int = Query(20, ge=1, le=200),
+    f: StatsFilters = Depends(stats_filters),
+    db: Session = Depends(get_db),
+) -> PlayerInnings:
+    """Most recent batting and bowling innings (for form charts)."""
+    return analytics.player_innings(db, player_id, f, limit)
+
+
+@router.get("/leaders/batting", response_model=list[BattingLeader])
+def batting_leaders(
+    sort: Literal["runs", "average", "strike_rate", "sixes", "hundreds"] = "runs",
+    min_innings: int = Query(1, ge=1, le=500, description="qualification"),
+    limit: int = LeaderLimit,
+    f: StatsFilters = Depends(stats_filters),
+    db: Session = Depends(get_db),
+) -> list[BattingLeader]:
+    return analytics.batting_leaders(db, f, sort, min_innings, limit)
+
+
+@router.get("/leaders/bowling", response_model=list[BowlingLeader])
+def bowling_leaders(
+    sort: Literal["wickets", "average", "economy", "strike_rate", "five_wickets"] = "wickets",
+    min_innings: int = Query(1, ge=1, le=500, description="qualification"),
+    limit: int = LeaderLimit,
+    f: StatsFilters = Depends(stats_filters),
+    db: Session = Depends(get_db),
+) -> list[BowlingLeader]:
+    return analytics.bowling_leaders(db, f, sort, min_innings, limit)
+
+
+@router.get("/teams/{team_id}/head-to-head", response_model=HeadToHead)
+def head_to_head(
+    team_id: int = Path(ge=1, le=2**31 - 1),
+    opponent_id: int = Query(ge=1, le=2**31 - 1),
+    match_type: str | None = Query(None, max_length=10),
+    db: Session = Depends(get_db),
+) -> HeadToHead:
+    if team_id == opponent_id:
+        raise AppError("A team cannot play itself; pick a different opponent")
+    return analytics.head_to_head(db, team_id, opponent_id, match_type)
+
+
+@router.get("/matches/{match_id}/progression", response_model=MatchProgression)
+def get_progression(match_id: int = MatchId, db: Session = Depends(get_db)) -> MatchProgression:
+    """Runs and wickets per over for each innings (worm and Manhattan charts)."""
+    return analytics.match_progression(db, match_id)

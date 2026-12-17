@@ -75,6 +75,7 @@ class MatchDetail(MatchSummary):
 
 
 class BattingEntry(BaseModel):
+    player_id: int | None
     name: str
     dismissal: str
     runs: int
@@ -85,6 +86,7 @@ class BattingEntry(BaseModel):
 
 
 class BowlingEntry(BaseModel):
+    player_id: int | None
     name: str
     overs: str
     maidens: int
@@ -126,3 +128,156 @@ class Scorecard(BaseModel):
     match_id: int
     innings: list[InningsScorecard]
     source: SourceRef
+
+
+# ----------------------------------------------------------------- players & analytics
+
+
+class PlayerSearchResult(BaseModel):
+    id: int
+    name: str
+    matches: int
+    last_match: date
+
+
+class BattingCareer(BaseModel):
+    match_type: str
+    matches: int
+    innings: int
+    not_outs: int
+    runs: int
+    balls: int
+    highest_score: str | None
+    average: float | None
+    strike_rate: float | None
+    hundreds: int
+    fifties: int
+    ducks: int
+    fours: int
+    sixes: int
+
+
+class BowlingCareer(BaseModel):
+    match_type: str
+    matches: int
+    innings: int
+    balls: int
+    overs: str | None  # None when the overs mixed 6- and 8-ball lengths
+    maidens: int
+    runs: int
+    wickets: int
+    best: str | None
+    average: float | None
+    economy: float | None
+    strike_rate: float | None
+    four_wickets: int
+    five_wickets: int
+
+
+class TeamCount(BaseModel):
+    team: TeamRef
+    matches: int
+
+
+class PlayerProfile(BaseModel):
+    id: int
+    name: str
+    gender: str | None
+    matches: int
+    first_match: date | None
+    last_match: date | None
+    teams: list[TeamCount]
+    batting: list[BattingCareer]
+    bowling: list[BowlingCareer]
+    source: SourceRef
+
+
+class BattingInningsEntry(BaseModel):
+    match_id: int
+    date: date
+    match_type: str
+    opponent: TeamRef
+    runs: int
+    balls: int
+    fours: int
+    sixes: int
+    not_out: bool
+
+
+class BowlingInningsEntry(BaseModel):
+    match_id: int
+    date: date
+    match_type: str
+    opponent: TeamRef
+    overs: str
+    maidens: int
+    runs: int
+    wickets: int
+
+
+class PlayerInnings(BaseModel):
+    """Most recent innings first."""
+
+    batting: list[BattingInningsEntry]
+    bowling: list[BowlingInningsEntry]
+
+
+class BattingLeader(BaseModel):
+    rank: int
+    player: PlayerRef
+    innings: int
+    runs: int
+    balls: int
+    not_outs: int
+    highest: int
+    average: float | None
+    strike_rate: float | None
+    hundreds: int
+    fifties: int
+    fours: int
+    sixes: int
+
+
+class BowlingLeader(BaseModel):
+    rank: int
+    player: PlayerRef
+    innings: int
+    balls: int
+    overs: str | None
+    runs: int
+    wickets: int
+    average: float | None
+    economy: float | None
+    strike_rate: float | None
+    five_wickets: int
+
+
+class HeadToHead(BaseModel):
+    team: TeamRef
+    opponent: TeamRef
+    played: int
+    won: int
+    lost: int
+    tied: int
+    drawn: int
+    no_result: int
+
+
+class OverPoint(BaseModel):
+    over: int  # 1-based, as shown on scoreboards
+    runs: int
+    wickets: int
+    cumulative_runs: int
+    cumulative_wickets: int
+
+
+class InningsProgression(BaseModel):
+    number: int
+    batting_team: TeamRef
+    is_super_over: bool
+    overs: list[OverPoint]
+
+
+class MatchProgression(BaseModel):
+    match_id: int
+    innings: list[InningsProgression]

@@ -72,6 +72,7 @@ def test_synthetic_scorecard_matches_hand_calculation(client: TestClient, db: Se
 
     bowl = {b["name"]: b for b in first["bowling"]}
     assert bowl["B3"] == {
+        "player_id": bowl["B3"]["player_id"],
         "name": "B3",
         "overs": "2.0",
         "maidens": 1,
@@ -140,3 +141,29 @@ def test_seasons_lists_distinct_seasons(client: TestClient, db: Session) -> None
     _load(db, synthetic_match(), "syn-1")
     assert client.get("/api/v1/cricket/seasons").json() == ["2026"]
     assert client.get("/api/v1/cricket/seasons", params={"match_type": "Test"}).json() == []
+
+
+def test_substitute_fielders_are_shown_as_sub(client: TestClient, db: Session) -> None:
+    raw = synthetic_match()
+    over0 = raw["innings"][0]["overs"][0]["deliveries"]
+    over0[4]["wickets"][0]["fielders"] = [{"substitute": True}]  # unidentified substitute
+    over0[7]["wickets"][0]["fielders"] = [{"name": "B6", "substitute": True}]
+    _load(db, raw, "syn-sub")
+    card = client.get(f"/api/v1/cricket/matches/{_first_match_id(client)}/scorecard").json()
+    bat = {b["name"]: b for b in card["innings"][0]["batting"]}
+    assert bat["A2"]["dismissal"] == "c sub b B3"
+    assert bat["A1"]["dismissal"] == "run out (sub (B6))"
+
+
+def test_innings_penalty_runs_count_towards_total(client: TestClient, db: Session) -> None:
+    raw = synthetic_match()
+    raw["innings"][1]["penalty_runs"] = {"pre": 5}  # e.g. awarded for a ball-tampering offence
+    _load(db, raw, "syn-pen")
+    match_id = _first_match_id(client)
+    second = client.get(f"/api/v1/cricket/matches/{match_id}/scorecard").json()["innings"][1]
+    assert second["total"] == 27
+    assert (second["extras"]["penalty"], second["extras"]["total"]) == (5, 5)
+    batting = sum(b["runs"] for b in second["batting"])
+    assert batting + second["extras"]["total"] == second["total"]
+    prog = client.get(f"/api/v1/cricket/matches/{match_id}/progression").json()["innings"][1]
+    assert prog["overs"][-1]["cumulative_runs"] == 27

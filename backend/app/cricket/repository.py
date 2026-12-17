@@ -26,6 +26,7 @@ class MatchFilters:
     gender: str | None = None
     team_id: int | None = None
     season: str | None = None
+    opponent_id: int | None = None  # with team_id: only matches between the two teams
     date_from: date | None = None
     date_to: date | None = None
 
@@ -41,6 +42,10 @@ def list_matches(
     if f.team_id is not None:
         stmt = stmt.where(
             or_(CricketMatch.team1_id == f.team_id, CricketMatch.team2_id == f.team_id)
+        )
+    if f.opponent_id is not None:
+        stmt = stmt.where(
+            or_(CricketMatch.team1_id == f.opponent_id, CricketMatch.team2_id == f.opponent_id)
         )
     if f.season:
         stmt = stmt.where(CricketMatch.season == f.season)
@@ -126,12 +131,20 @@ def delivery_rows(db: Session, innings_id: int) -> list[DeliveryRow]:
     ).all()
     fielders: dict[int, list[str]] = defaultdict(list)
     if wicket_rows:
-        for wicket_id, name in db.execute(
-            select(CricketWicketFielder.wicket_id, CricketWicketFielder.name)
+        for wicket_id, name, is_sub in db.execute(
+            select(
+                CricketWicketFielder.wicket_id,
+                CricketWicketFielder.name,
+                CricketWicketFielder.is_substitute,
+            )
             .where(CricketWicketFielder.wicket_id.in_([w[0] for w in wicket_rows]))
             .order_by(CricketWicketFielder.id)
         ):
-            fielders[wicket_id].append(name)
+            # Scorecard convention: "sub (Name)" for a named substitute, "sub" if unnamed.
+            label = name or "sub"
+            if is_sub and name:
+                label = f"sub ({name})"
+            fielders[wicket_id].append(label)
     wickets: dict[int, list[WicketRow]] = defaultdict(list)
     for wicket_id, delivery_id, kind, out_name in wicket_rows:
         wickets[delivery_id].append(WicketRow(out_name, kind, tuple(fielders[wicket_id])))

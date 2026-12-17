@@ -175,12 +175,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cricket/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Players */
+        get: operations["search_players_api_v1_cricket_players_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/players/{player_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Player
+         * @description Career batting and bowling, one row per format. Filters narrow the career.
+         */
+        get: operations["get_player_api_v1_cricket_players__player_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/players/{player_id}/innings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Player Innings
+         * @description Most recent batting and bowling innings (for form charts).
+         */
+        get: operations["get_player_innings_api_v1_cricket_players__player_id__innings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/leaders/batting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Batting Leaders */
+        get: operations["batting_leaders_api_v1_cricket_leaders_batting_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/leaders/bowling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bowling Leaders */
+        get: operations["bowling_leaders_api_v1_cricket_leaders_bowling_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/teams/{team_id}/head-to-head": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Head To Head */
+        get: operations["head_to_head_api_v1_cricket_teams__team_id__head_to_head_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/matches/{match_id}/progression": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Progression
+         * @description Runs and wickets per over for each innings (worm and Manhattan charts).
+         */
+        get: operations["get_progression_api_v1_cricket_matches__match_id__progression_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BattingCareer */
+        BattingCareer: {
+            /** Match Type */
+            match_type: string;
+            /** Matches */
+            matches: number;
+            /** Innings */
+            innings: number;
+            /** Not Outs */
+            not_outs: number;
+            /** Runs */
+            runs: number;
+            /** Balls */
+            balls: number;
+            /** Highest Score */
+            highest_score: string | null;
+            /** Average */
+            average: number | null;
+            /** Strike Rate */
+            strike_rate: number | null;
+            /** Hundreds */
+            hundreds: number;
+            /** Fifties */
+            fifties: number;
+            /** Ducks */
+            ducks: number;
+            /** Fours */
+            fours: number;
+            /** Sixes */
+            sixes: number;
+        };
         /** BattingEntry */
         BattingEntry: {
+            /** Player Id */
+            player_id: number | null;
             /** Name */
             name: string;
             /** Dismissal */
@@ -196,8 +357,92 @@ export interface components {
             /** Strike Rate */
             strike_rate: number | null;
         };
+        /** BattingInningsEntry */
+        BattingInningsEntry: {
+            /** Match Id */
+            match_id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Match Type */
+            match_type: string;
+            opponent: components["schemas"]["TeamRef"];
+            /** Runs */
+            runs: number;
+            /** Balls */
+            balls: number;
+            /** Fours */
+            fours: number;
+            /** Sixes */
+            sixes: number;
+            /** Not Out */
+            not_out: boolean;
+        };
+        /** BattingLeader */
+        BattingLeader: {
+            /** Rank */
+            rank: number;
+            player: components["schemas"]["PlayerRef"];
+            /** Innings */
+            innings: number;
+            /** Runs */
+            runs: number;
+            /** Balls */
+            balls: number;
+            /** Not Outs */
+            not_outs: number;
+            /** Highest */
+            highest: number;
+            /** Average */
+            average: number | null;
+            /** Strike Rate */
+            strike_rate: number | null;
+            /** Hundreds */
+            hundreds: number;
+            /** Fifties */
+            fifties: number;
+            /** Fours */
+            fours: number;
+            /** Sixes */
+            sixes: number;
+        };
+        /** BowlingCareer */
+        BowlingCareer: {
+            /** Match Type */
+            match_type: string;
+            /** Matches */
+            matches: number;
+            /** Innings */
+            innings: number;
+            /** Balls */
+            balls: number;
+            /** Overs */
+            overs: string | null;
+            /** Maidens */
+            maidens: number;
+            /** Runs */
+            runs: number;
+            /** Wickets */
+            wickets: number;
+            /** Best */
+            best: string | null;
+            /** Average */
+            average: number | null;
+            /** Economy */
+            economy: number | null;
+            /** Strike Rate */
+            strike_rate: number | null;
+            /** Four Wickets */
+            four_wickets: number;
+            /** Five Wickets */
+            five_wickets: number;
+        };
         /** BowlingEntry */
         BowlingEntry: {
+            /** Player Id */
+            player_id: number | null;
             /** Name */
             name: string;
             /** Overs */
@@ -214,6 +459,51 @@ export interface components {
             wides: number;
             /** Noballs */
             noballs: number;
+        };
+        /** BowlingInningsEntry */
+        BowlingInningsEntry: {
+            /** Match Id */
+            match_id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Match Type */
+            match_type: string;
+            opponent: components["schemas"]["TeamRef"];
+            /** Overs */
+            overs: string;
+            /** Maidens */
+            maidens: number;
+            /** Runs */
+            runs: number;
+            /** Wickets */
+            wickets: number;
+        };
+        /** BowlingLeader */
+        BowlingLeader: {
+            /** Rank */
+            rank: number;
+            player: components["schemas"]["PlayerRef"];
+            /** Innings */
+            innings: number;
+            /** Balls */
+            balls: number;
+            /** Overs */
+            overs: string | null;
+            /** Runs */
+            runs: number;
+            /** Wickets */
+            wickets: number;
+            /** Average */
+            average: number | null;
+            /** Economy */
+            economy: number | null;
+            /** Strike Rate */
+            strike_rate: number | null;
+            /** Five Wickets */
+            five_wickets: number;
         };
         /**
          * DataKind
@@ -255,6 +545,33 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HeadToHead */
+        HeadToHead: {
+            team: components["schemas"]["TeamRef"];
+            opponent: components["schemas"]["TeamRef"];
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+            /** Tied */
+            tied: number;
+            /** Drawn */
+            drawn: number;
+            /** No Result */
+            no_result: number;
+        };
+        /** InningsProgression */
+        InningsProgression: {
+            /** Number */
+            number: number;
+            batting_team: components["schemas"]["TeamRef"];
+            /** Is Super Over */
+            is_super_over: boolean;
+            /** Overs */
+            overs: components["schemas"]["OverPoint"][];
         };
         /** InningsScorecard */
         InningsScorecard: {
@@ -328,6 +645,13 @@ export interface components {
             squads: components["schemas"]["Squad"][];
             source: components["schemas"]["SourceRef"];
         };
+        /** MatchProgression */
+        MatchProgression: {
+            /** Match Id */
+            match_id: number;
+            /** Innings */
+            innings: components["schemas"]["InningsProgression"][];
+        };
         /** MatchSummary */
         MatchSummary: {
             /** Id */
@@ -374,6 +698,19 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** OverPoint */
+        OverPoint: {
+            /** Over */
+            over: number;
+            /** Runs */
+            runs: number;
+            /** Wickets */
+            wickets: number;
+            /** Cumulative Runs */
+            cumulative_runs: number;
+            /** Cumulative Wickets */
+            cumulative_wickets: number;
+        };
         /** Page[MatchSummary] */
         Page_MatchSummary_: {
             /** Items */
@@ -385,12 +722,58 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /**
+         * PlayerInnings
+         * @description Most recent innings first.
+         */
+        PlayerInnings: {
+            /** Batting */
+            batting: components["schemas"]["BattingInningsEntry"][];
+            /** Bowling */
+            bowling: components["schemas"]["BowlingInningsEntry"][];
+        };
+        /** PlayerProfile */
+        PlayerProfile: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Gender */
+            gender: string | null;
+            /** Matches */
+            matches: number;
+            /** First Match */
+            first_match: string | null;
+            /** Last Match */
+            last_match: string | null;
+            /** Teams */
+            teams: components["schemas"]["TeamCount"][];
+            /** Batting */
+            batting: components["schemas"]["BattingCareer"][];
+            /** Bowling */
+            bowling: components["schemas"]["BowlingCareer"][];
+            source: components["schemas"]["SourceRef"];
+        };
         /** PlayerRef */
         PlayerRef: {
             /** Id */
             id: number;
             /** Name */
             name: string;
+        };
+        /** PlayerSearchResult */
+        PlayerSearchResult: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Matches */
+            matches: number;
+            /**
+             * Last Match
+             * Format: date
+             */
+            last_match: string;
         };
         /** Scorecard */
         Scorecard: {
@@ -418,6 +801,12 @@ export interface components {
             team: components["schemas"]["TeamRef"];
             /** Players */
             players: components["schemas"]["PlayerRef"][];
+        };
+        /** TeamCount */
+        TeamCount: {
+            team: components["schemas"]["TeamRef"];
+            /** Matches */
+            matches: number;
         };
         /** TeamRead */
         TeamRead: {
@@ -578,6 +967,8 @@ export interface operations {
                 match_type?: string | null;
                 gender?: string | null;
                 team_id?: number | null;
+                /** @description requires team_id */
+                opponent_id?: number | null;
                 season?: string | null;
                 date_from?: string | null;
                 date_to?: string | null;
@@ -724,6 +1115,257 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_players_api_v1_cricket_players_get: {
+        parameters: {
+            query: {
+                /** @description name contains */
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerSearchResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_player_api_v1_cricket_players__player_id__get: {
+        parameters: {
+            query?: {
+                match_type?: string | null;
+                gender?: string | null;
+                season?: string | null;
+                /** @description only innings played for this team */
+                team_id?: number | null;
+            };
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_player_innings_api_v1_cricket_players__player_id__innings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                match_type?: string | null;
+                gender?: string | null;
+                season?: string | null;
+                /** @description only innings played for this team */
+                team_id?: number | null;
+            };
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerInnings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batting_leaders_api_v1_cricket_leaders_batting_get: {
+        parameters: {
+            query?: {
+                sort?: "runs" | "average" | "strike_rate" | "sixes" | "hundreds";
+                /** @description qualification */
+                min_innings?: number;
+                limit?: number;
+                match_type?: string | null;
+                gender?: string | null;
+                season?: string | null;
+                /** @description only innings played for this team */
+                team_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattingLeader"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bowling_leaders_api_v1_cricket_leaders_bowling_get: {
+        parameters: {
+            query?: {
+                sort?: "wickets" | "average" | "economy" | "strike_rate" | "five_wickets";
+                /** @description qualification */
+                min_innings?: number;
+                limit?: number;
+                match_type?: string | null;
+                gender?: string | null;
+                season?: string | null;
+                /** @description only innings played for this team */
+                team_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BowlingLeader"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    head_to_head_api_v1_cricket_teams__team_id__head_to_head_get: {
+        parameters: {
+            query: {
+                opponent_id: number;
+                match_type?: string | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeadToHead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_progression_api_v1_cricket_matches__match_id__progression_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchProgression"];
                 };
             };
             /** @description Validation Error */
