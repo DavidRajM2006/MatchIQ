@@ -54,3 +54,9 @@ def get_db() -> Iterator[Session]:
         yield session
     finally:
         session.close()
+
+
+def get_session_factory() -> sessionmaker[Session]:
+    """FastAPI dependency for streaming endpoints, which open their own session: a
+    `get_db` session may be closed before a streamed response has finished."""
+    return get_sessionmaker()

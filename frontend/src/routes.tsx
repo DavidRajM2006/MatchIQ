@@ -72,6 +72,10 @@ export const routes: RouteObject[] = [
           },
         ],
       },
+      {
+        path: '/assistant',
+        lazy: () => import('./features/assistant/AssistantPage').then((m) => ({ Component: m.AssistantPage })),
+      },
       { path: '/sources', element: <SourcesPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

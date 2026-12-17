@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +22,15 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     # Trained prediction models (created by `python -m app.cricket.ml`; not committed).
     model_dir: Path = Path(__file__).resolve().parents[2] / "models"
+
+    # AI assistant (Claude API). Credentials: `ant auth login` on this machine, or an API key
+    # here / in the environment (the usual choice on a server). Never commit a key.
+    assistant_enabled: bool = True
+    anthropic_api_key: SecretStr | None = None
+    assistant_model: str = "claude-opus-5-5"
+    assistant_effort: Literal["low", "medium", "high"] = "medium"
+    assistant_max_steps: int = Field(8, ge=1, le=20)  # Claude calls per question
+    assistant_requests_per_hour: int = Field(30, ge=1)  # per visitor (IP address)
 
     @property
     def cors_origin_list(self) -> list[str]:

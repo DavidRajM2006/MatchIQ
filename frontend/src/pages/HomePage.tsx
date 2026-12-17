@@ -31,11 +31,22 @@ export function HomePage() {
         >
           <h2 className="text-lg font-semibold">Football →</h2>
           <p className="mt-2 text-sm text-slate-600">
-            Tournaments from StatsBomb Open Data: results, team statistics, shot maps,
-            expected goals (xG) and lineups.
+            Tournaments from StatsBomb Open Data: group tables, results, shot maps, expected
+            goals (xG), player statistics, leaderboards and comparisons.
           </p>
         </Link>
       </section>
+
+      <Link
+        to="/assistant"
+        className="block rounded-lg border border-slate-200 bg-white p-6 shadow-sm transition hover:border-emerald-400 hover:shadow"
+      >
+        <h2 className="text-lg font-semibold">Ask MatchIQ →</h2>
+        <p className="mt-2 text-sm text-slate-600">
+          Ask in plain words (“Who scored most at Euro 2024?”) and an AI assistant answers
+          from MatchIQ's own statistics, showing which data it used.
+        </p>
+      </Link>
     </div>
   )
 }

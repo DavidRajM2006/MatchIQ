@@ -5,6 +5,7 @@ import logging
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.assistant.router import router as assistant_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.health import router as health_router
@@ -39,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(sources_router)
     api.include_router(cricket_router)
     api.include_router(football_router)
+    api.include_router(assistant_router)
     app.include_router(api)
     return app
 

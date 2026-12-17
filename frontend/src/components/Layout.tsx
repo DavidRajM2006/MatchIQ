@@ -20,6 +20,9 @@ export function Layout() {
             <NavLink to="/football" className={navClass}>
               Football
             </NavLink>
+            <NavLink to="/assistant" className={navClass}>
+              Ask AI
+            </NavLink>
             <NavLink to="/sources" className={navClass}>
               Data sources
             </NavLink>

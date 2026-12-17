@@ -21,6 +21,7 @@ ML-based statistical estimates and an AI analytics assistant.
 | M6 (cricket) T20 predictions: projected total & chase win probability | done |
 | M4 Football ingestion (StatsBomb) + match pages | done |
 | M4b Football players, leaderboards, comparison, teams, tournaments; cricket names, T20I & fielding | done |
+| M7 AI assistant ("Ask MatchIQ", Claude API with read-only statistics tools) | done |
 
 ## Quick start (after the one-time setup below)
 Open Docker Desktop, then in PowerShell from the repo folder run `.\start.ps1`.
@@ -87,6 +88,11 @@ Files go to `data/raw/statsbomb/` (gitignored); downloads resume, and re-imports
 After upgrading MatchIQ, add `--force` to rebuild every match with the new code.
 Each match's score is recomputed from its events and the match is rejected if they disagree.
 
+## AI assistant (optional)
+The "Ask AI" page needs a Claude API account (Claude Console, separate from claude.ai).
+Sign in on this computer with `ant auth login`, or put `ANTHROPIC_API_KEY=...` in
+`backend/.env`, then restart the backend. Limits, costs and privacy: [docs/assistant.md](docs/assistant.md).
+
 ## Checks (same as CI)
 ```bash
 .venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .
@@ -127,6 +133,7 @@ Each match's score is recomputed from its events and the match is rejected if th
 - `GET /api/v1/football/players/{id}` and `/players/{id}/shots` — totals, per-90, by competition, matches; shot map (filters: `competition_id`, `season_id`, `team_id`)
 - `GET /api/v1/football/leaders?sort=&min_minutes=` — goals, assists, xG, per-90 rates… (same filters)
 - `GET /api/v1/football/seasons/{id}` — tournament: group tables, knockout rounds, top players
+- `POST /api/v1/assistant/chat` — AI assistant; body `{"messages": [{"role": "user", "content": "..."}]}`, answer streamed as server-sent events; `GET /api/v1/assistant/status`
 - Cricket: `match_type=T20I` for T20 internationals (`T20` = all T20s); player profiles include `fielding`; search matches other names
 
 All errors use `application/problem+json` (RFC 7807).
