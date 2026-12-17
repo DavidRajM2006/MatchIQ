@@ -3,8 +3,8 @@ import { Attribution } from '../../components/Attribution'
 
 /**
  * The StatsBomb Public Data User Agreement (clause 1.4) asks that published analysis credits
- * StatsBomb with its logo. Put the official logo file from StatsBomb's media pack at
- * public/statsbomb-logo.png and it is shown here; until then the credit is text only.
+ * StatsBomb with its logo. public/statsbomb-logo.png is the official "colour positive" logo
+ * from the open-data repository (img/), only resized. If it is missing, the name is shown.
  */
 export function StatsBombCredit({ source }: { source: SourceRef }) {
   return (

@@ -42,20 +42,21 @@ recorded here when the source is actually imported.
 - Test fixture `backend/tests/fixtures/cricsheet/1525667.json` is redistributed with a NOTICE.
 
 ## StatsBomb Open Data (football, since M4)
-- Source: https://github.com/statsbomb/open-data (events, lineups, matches, competitions; JSON).
+- Source: https://github.com/hudl/open-data (formerly statsbomb/open-data; events, lineups, matches, competitions; JSON).
 - Licence: **StatsBomb Public Data User Agreement** (version updated 8 Sep 2023, read 2026-12-17).
   It is *not* an open licence. What it means for MatchIQ:
   - Analysis based on the data may be published, but it must be credited to StatsBomb **with
     the StatsBomb logo** (clause 1.4). Football pages show `StatsBombCredit`, which displays
-    `frontend/public/statsbomb-logo.png` when present. The logo must be downloaded by hand from
-    StatsBomb's media pack (https://statsbomb.com/media-pack/, a Hudl/Bynder portal that cannot
-    be fetched automatically); until it is added the credit is text only.
+    `frontend/public/statsbomb-logo.png`: the official "colour positive" logo from the
+    repository's `img/` folder, resized to 480 px wide and otherwise unchanged.
   - The data itself must not be redistributed, edited, sold or given to third parties
     (clause 1.2.1) and not used commercially (1.2.2). So raw files are never committed
     (`data/raw/` is gitignored), test fixtures are **invented** matches in StatsBomb's format
     (`backend/tests/football_factory.py`), and the API serves derived statistics, not raw event dumps.
-  - StatsBomb asks users to register at https://www.statsbomb.com/resource-centre (clause 2.2).
-    The project owner registers personally; no details are submitted on their behalf.
+  - The agreement mentions registering at https://www.statsbomb.com/resource-centre (clause 2.2).
+    The open-data files themselves are public on GitHub and need no account or Hudl licence
+    (the Hudl StatsBomb login is the paid product). No personal details are submitted on the
+    owner's behalf.
   - **Public deployment (M9)** needs a check: the shot-level endpoint returns per-shot locations
     and xG, which is analysis output, but a public API must not become a way to copy the dataset.
 - Import checks: Pydantic validation of every file; each match's goals are recomputed from the

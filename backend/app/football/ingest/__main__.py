@@ -27,7 +27,7 @@ from app.football.ingest.schema import CompetitionSeason, Event, Match, TeamLine
 
 log = logging.getLogger("app.football.ingest")
 
-BASE_URL = "https://raw.githubusercontent.com/statsbomb/open-data/master/data/"
+BASE_URL = "https://raw.githubusercontent.com/hudl/open-data/master/data/"
 # competitions.json, matches/<id>/<id>.json, events/<id>.json, lineups/<id>.json
 SAFE_PATH = re.compile(r"competitions\.json|matches/\d+/\d+\.json|(events|lineups)/\d+\.json")
 DEFAULT_DIR = Path(__file__).resolve().parents[4] / "data" / "raw" / "statsbomb"
