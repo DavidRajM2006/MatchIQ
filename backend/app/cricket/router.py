@@ -54,3 +54,13 @@ def list_teams(
     db: Session = Depends(get_db),
 ) -> list[TeamRead]:
     return [TeamRead(id=t.id, name=t.name, gender=t.gender) for t in repo.list_teams(db, gender, q)]
+
+
+@router.get("/seasons", response_model=list[str])
+def list_seasons(
+    match_type: str | None = Query(None, max_length=10),
+    gender: str | None = Query(None, max_length=20),
+    db: Session = Depends(get_db),
+) -> list[str]:
+    """Seasons that have at least one imported match (for filter dropdowns)."""
+    return repo.list_seasons(db, match_type, gender)

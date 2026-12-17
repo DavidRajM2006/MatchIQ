@@ -134,3 +134,9 @@ def test_team_search_treats_wildcards_literally(client: TestClient, db: Session)
         "Alpha XI"
     ]
     assert client.get("/api/v1/cricket/teams", params={"q": "%%"}).json() == []
+
+
+def test_seasons_lists_distinct_seasons(client: TestClient, db: Session) -> None:
+    _load(db, synthetic_match(), "syn-1")
+    assert client.get("/api/v1/cricket/seasons").json() == ["2026"]
+    assert client.get("/api/v1/cricket/seasons", params={"match_type": "Test"}).json() == []

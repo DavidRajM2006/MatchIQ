@@ -165,3 +165,13 @@ def list_teams(db: Session, gender: str | None, q: str | None) -> Sequence[Team]
         escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         stmt = stmt.where(Team.name.ilike(f"%{escaped}%", escape="\\"))
     return db.scalars(stmt.limit(200)).all()
+
+
+def list_seasons(db: Session, match_type: str | None, gender: str | None) -> list[str]:
+    """Distinct seasons that have matches, newest first ("2024" and "2023/24" both sort fine)."""
+    stmt = select(CricketMatch.season).distinct()
+    if match_type:
+        stmt = stmt.where(CricketMatch.match_type == match_type)
+    if gender:
+        stmt = stmt.where(CricketMatch.gender == gender)
+    return list(db.scalars(stmt.order_by(CricketMatch.season.desc())))

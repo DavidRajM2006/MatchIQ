@@ -1,0 +1,124 @@
+import { type ReactNode, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { ApiError } from '../../api/client'
+import { useMatch, useScorecard } from '../../api/hooks'
+import type { MatchDetail, SourceRef } from '../../api/types'
+import { ErrorState, Loading } from '../../components/Feedback'
+import { SourceBadge } from '../../components/SourceBadge'
+import { formatDateRange, GENDER_LABEL, inningsTitle } from '../../lib/format'
+import { InningsCard } from './InningsCard'
+
+export function MatchDetailPage() {
+  const { matchId } = useParams()
+  const id = Number(matchId)
+  if (!Number.isInteger(id) || id < 1) {
+    return <ErrorState error={new ApiError(404, `There is no match with id "${matchId}".`)} />
+  }
+  // key={id}: a different match gets fresh state (e.g. the selected innings tab).
+  return <MatchDetailView key={id} id={id} />
+}
+
+function MatchDetailView({ id }: { id: number }) {
+  const match = useMatch(id)
+  const scorecard = useScorecard(id)
+  const [selected, setSelected] = useState(0)
+
+  if (match.isPending) return <Loading label="Loading match…" />
+  if (match.isError) return <ErrorState error={match.error} onRetry={() => void match.refetch()} />
+  const m = match.data
+
+  return (
+    <div className="space-y-6">
+      <Link to="/cricket" className="text-sm text-slate-600 hover:text-slate-900">
+        ← All matches
+      </Link>
+      <MatchHeader match={m} />
+
+      <section aria-labelledby="scorecard-heading" className="space-y-4">
+        <h2 id="scorecard-heading" className="text-lg font-semibold">
+          Scorecard
+        </h2>
+        {scorecard.isPending ? (
+          <Loading label="Loading scorecard…" />
+        ) : scorecard.isError ? (
+          <ErrorState error={scorecard.error} onRetry={() => void scorecard.refetch()} />
+        ) : scorecard.data.innings.length === 0 ? (
+          <p className="text-sm text-slate-500">No ball-by-ball data recorded for this match.</p>
+        ) : (
+          <>
+            <div role="tablist" aria-label="Innings" className="flex flex-wrap gap-2">
+              {scorecard.data.innings.map((inn, i) => (
+                <button
+                  key={inn.number}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === selected}
+                  onClick={() => setSelected(i)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium ring-1 ${
+                    i === selected
+                      ? 'bg-emerald-600 text-white ring-emerald-600'
+                      : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  {inningsTitle(inn)} {inn.total}/{inn.wickets}
+                </button>
+              ))}
+            </div>
+            <InningsCard innings={scorecard.data.innings[Math.min(selected, scorecard.data.innings.length - 1)]} />
+          </>
+        )}
+      </section>
+
+      <Attribution source={m.source} />
+    </div>
+  )
+}
+
+function MatchHeader({ match: m }: { match: MatchDetail }) {
+  const toss = `${m.toss_winner.name} won the toss and chose to ${m.toss_decision}`
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            {[m.event_name, m.event_match_number ? `Match ${m.event_match_number}` : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">
+            {m.teams.map((t) => t.name).join(' vs ')}
+          </h1>
+        </div>
+        <SourceBadge kind={m.source.kind} />
+      </div>
+      <p className="mt-3 font-medium text-emerald-700">{m.outcome.summary}</p>
+      <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <Fact label="Date">{formatDateRange(m.start_date, m.end_date)}</Fact>
+        <Fact label="Format">
+          {m.match_type} · {GENDER_LABEL[m.gender] ?? m.gender}
+          {m.scheduled_overs ? ` · ${m.scheduled_overs} overs` : ''}
+        </Fact>
+        <Fact label="Venue">{[m.venue?.name, m.venue?.city].filter(Boolean).join(', ') || '–'}</Fact>
+        <Fact label="Toss">{toss}</Fact>
+        <Fact label="Season">{m.season}</Fact>
+      </dl>
+    </div>
+  )
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-2">
+      <dt className="w-16 shrink-0 text-slate-500">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
+export function Attribution({ source }: { source: SourceRef }) {
+  return (
+    <p className="border-t border-slate-200 pt-4 text-xs text-slate-500">
+      <span className="font-medium">Source: {source.name}.</span> {source.attribution}
+    </p>
+  )
+}

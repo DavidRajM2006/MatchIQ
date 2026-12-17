@@ -12,8 +12,9 @@ ML-based statistical estimates and an AI analytics assistant.
 |---|---|
 | M0 Project setup | done |
 | M1 Backend core (config, DB, errors, health, `/sources`, migrations, tests) | done |
-| M2 Cricket ingestion (Cricsheet) + match/scorecard endpoints | done (in review) |
-| M3 Frontend shell + cricket pages | next |
+| M2 Cricket ingestion (Cricsheet) + match/scorecard endpoints | done |
+| M3 Frontend shell + cricket match list & scorecard pages | done (in review) |
+| M4 Football ingestion (StatsBomb) + endpoints + pages | next |
 
 ## Backend — local setup (Windows, Git Bash)
 Requires Python 3.12–3.13 (3.15 is too new for some dependencies).
@@ -32,6 +33,18 @@ PostgreSQL locally and set `DATABASE_URL` in `backend/.env`.
 .venv/Scripts/alembic upgrade head          # create tables
 .venv/Scripts/uvicorn app.main:app --reload # http://localhost:8000/docs
 ```
+
+## Frontend — local setup
+Requires Node.js 22+. With the backend running on port 8000:
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173 (Vite forwards /api to the backend)
+```
+
+Other scripts: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+After changing the API, regenerate the TypeScript types with `npm run gen:api` (backend must be running).
 
 ## Importing cricket data
 Download a JSON zip from https://cricsheet.org/downloads/ into `data/raw/` (gitignored), then:
@@ -59,5 +72,6 @@ Re-running is safe: unchanged matches are skipped, corrected ones (higher `meta.
 - `GET /api/v1/cricket/matches/{id}` — teams, toss, result, squads, data source
 - `GET /api/v1/cricket/matches/{id}/scorecard` — batting & bowling cards derived from ball-by-ball data
 - `GET /api/v1/cricket/teams?gender=&q=`
+- `GET /api/v1/cricket/seasons?match_type=&gender=`
 
 All errors use `application/problem+json` (RFC 7807).
