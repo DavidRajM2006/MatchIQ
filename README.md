@@ -12,7 +12,8 @@ ML-based statistical estimates and an AI analytics assistant.
 |---|---|
 | M0 Project setup | done |
 | M1 Backend core (config, DB, errors, health, `/sources`, migrations, tests) | done |
-| M2 Cricket ingestion (Cricsheet) + endpoints | next |
+| M2 Cricket ingestion (Cricsheet) + match/scorecard endpoints | done (in review) |
+| M3 Frontend shell + cricket pages | next |
 
 ## Backend — local setup (Windows, Git Bash)
 Requires Python 3.12–3.13 (3.15 is too new for some dependencies).
@@ -32,6 +33,16 @@ PostgreSQL locally and set `DATABASE_URL` in `backend/.env`.
 .venv/Scripts/uvicorn app.main:app --reload # http://localhost:8000/docs
 ```
 
+## Importing cricket data
+Download a JSON zip from https://cricsheet.org/downloads/ into `data/raw/` (gitignored), then:
+
+```bash
+.venv/Scripts/python -m app.cricket.ingest ../data/raw/t20s_json.zip          # whole archive
+.venv/Scripts/python -m app.cricket.ingest ../data/raw/ipl_json.zip --limit 20
+```
+
+Re-running is safe: unchanged matches are skipped, corrected ones (higher `meta.revision`) replaced.
+
 ## Checks (same as CI)
 ```bash
 .venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .
@@ -44,5 +55,9 @@ PostgreSQL locally and set `DATABASE_URL` in `backend/.env`.
 - `GET /api/v1/health/db` — database reachable (503 otherwise)
 - `GET /api/v1/sources[?kind=sample|historical|live]` — datasets used, with licence & attribution
 - `GET /api/v1/sources/{slug}`
+- `GET /api/v1/cricket/matches` — filters: `match_type`, `gender`, `team_id`, `season`, `date_from`, `date_to`; paginated (`limit` ≤ 100, `offset`)
+- `GET /api/v1/cricket/matches/{id}` — teams, toss, result, squads, data source
+- `GET /api/v1/cricket/matches/{id}/scorecard` — batting & bowling cards derived from ball-by-ball data
+- `GET /api/v1/cricket/teams?gender=&q=`
 
 All errors use `application/problem+json` (RFC 7807).

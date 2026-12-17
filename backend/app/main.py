@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.health import router as health_router
+from app.cricket.router import router as cricket_router
 from app.shared.router import router as sources_router
 
 API_PREFIX = "/api/v1"
@@ -35,9 +36,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api = APIRouter(prefix=API_PREFIX)
     api.include_router(health_router)
     api.include_router(sources_router)
-    # Sport modules plug in here in later milestones:
-    #   api.include_router(cricket_router)   (M2)
-    #   api.include_router(football_router)  (M4)
+    api.include_router(cricket_router)
+    # api.include_router(football_router)  (M4)
     app.include_router(api)
     return app
 

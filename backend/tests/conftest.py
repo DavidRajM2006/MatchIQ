@@ -19,7 +19,7 @@ from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
-import app.shared.models  # noqa: E402,F401  (registers tables)
+import app.all_models  # noqa: E402,F401  (registers tables)
 from app.core.db import Base, get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
 

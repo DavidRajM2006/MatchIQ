@@ -20,3 +20,17 @@
 
 Licence details, exact attribution wording and version/date of each download will be
 recorded here when the source is actually imported.
+
+## Cricsheet (imported since M2)
+- Licence: JSON match data under the Open Data Commons Attribution License v1.0
+  (https://opendatacommons.org/licenses/by/1-0/), per https://cricsheet.org/licensing/
+  (checked 2026-12-17). No exact credit string is prescribed; we use the text stored in
+  `data_source.attribution` (slug `cricsheet`) and state that the data was converted.
+- Format: JSON v1.x (https://cricsheet.org/format/json/); files with other major versions are rejected.
+- Identity: people and venues are keyed by Cricsheet registry ids, never by name.
+- Imported: match info, outcome, squads, innings, every delivery, wickets and fielders,
+  innings-level penalty runs (exposed separately, not added to totals).
+- Not imported yet: officials, player of the match, DRS reviews, powerplays,
+  substitutions/replacements, bowl-outs, miscounted overs.
+- Note: Cricsheet withholds some matches; coverage is whatever the downloaded archive contains.
+- Test fixture `backend/tests/fixtures/cricsheet/1525667.json` is redistributed with a NOTICE.
