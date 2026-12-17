@@ -1,0 +1,310 @@
+"""An INVENTED match in StatsBomb Open Data format, for tests. Not real data: the StatsBomb
+licence forbids redistributing their files, so no real file is committed.
+
+Home FC 2-1 Away FC, worked out by hand:
+  10:00  H9 scores (xG 0.35)                       1-0
+  29:00  A1 pass (shot assist) -> A9 shot saved (xG 0.12)
+  30:00  A10 scores (xG 0.50) from A1's goal-assist pass       1-1
+  60:00  H12 replaces H11
+  70:00  A4 own goal                               2-1
+  80:00  H12 shot off target (xG 0.05)
+  93:10  full time
+Passes: home 2 (1 complete), away 2 (both complete). Minutes: starters 93, H11 60, H12 33.
+"""
+
+import copy
+from typing import Any
+
+HOME = {"id": 1, "name": "Home FC"}
+AWAY = {"id": 2, "name": "Away FC"}
+
+
+def _player(team: str, n: int) -> dict[str, Any]:
+    base = 100 if team == "H" else 200
+    return {"id": base + n, "name": f"{team}{n}"}
+
+
+def competition_season() -> dict[str, Any]:
+    return {
+        "competition_id": 900,
+        "season_id": 901,
+        "competition_name": "Invented Cup",
+        "country_name": "Nowhere",
+        "competition_gender": "male",
+        "competition_youth": False,
+        "competition_international": True,
+        "season_name": "2030",
+    }
+
+
+def match(**overrides: Any) -> dict[str, Any]:
+    m = {
+        "match_id": 5001,
+        "match_date": "2030-06-01",
+        "kick_off": "18:00:00.000",
+        "competition": {"competition_id": 900, "competition_name": "Invented Cup"},
+        "season": {"season_id": 901, "season_name": "2030"},
+        "home_team": {"home_team_id": 1, "home_team_name": "Home FC", "home_team_gender": "male"},
+        "away_team": {"away_team_id": 2, "away_team_name": "Away FC", "away_team_gender": "male"},
+        "home_score": 2,
+        "away_score": 1,
+        "last_updated": "2030-06-02T10:00:00.000",
+        "match_week": 1,
+        "competition_stage": {"id": 1, "name": "Final"},
+        "stadium": {"id": 77, "name": "Invented Arena"},
+        "referee": {"id": 5, "name": "A Referee"},
+        "metadata": {"data_version": "1.1.0"},
+    }
+    m.update(overrides)
+    return m
+
+
+def lineups() -> list[dict[str, Any]]:
+    def starter(team: str, n: int, to: str | None = None) -> dict[str, Any]:
+        p = _player(team, n)
+        spell = {
+            "position": "Center Forward" if n == 9 else "Midfield",
+            "from": "00:00",
+            "to": to,
+            "from_period": 1,
+            "to_period": 2 if to else None,
+            "start_reason": "Starting XI",
+        }
+        return {
+            "player_id": p["id"],
+            "player_name": p["name"],
+            "jersey_number": n,
+            "positions": [spell],
+        }
+
+    home = [starter("H", n, "60:00" if n == 11 else None) for n in range(1, 12)]
+    home.append(
+        {
+            "player_id": 112,
+            "player_name": "H12",
+            "jersey_number": 12,
+            "positions": [
+                {
+                    "position": "Left Wing",
+                    "from": "60:00",
+                    "to": None,
+                    "from_period": 2,
+                    "start_reason": "Substitution - On (Tactical)",
+                }
+            ],
+        }
+    )
+    away = [starter("A", n) for n in range(1, 12)]
+    away.append(
+        {"player_id": 212, "player_name": "A12", "jersey_number": 12, "positions": []}
+    )  # unused
+    return [
+        {"team_id": 1, "team_name": "Home FC", "lineup": home},
+        {"team_id": 2, "team_name": "Away FC", "lineup": away},
+    ]
+
+
+class _Events:
+    def __init__(self) -> None:
+        self.rows: list[dict[str, Any]] = []
+        self.possession = 1
+
+    def add(
+        self,
+        type_: str,
+        team: dict[str, Any],
+        period: int,
+        minute: int,
+        second: int = 0,
+        player: dict[str, Any] | None = None,
+        details: dict[str, Any] | None = None,
+        **extra: Any,
+    ) -> None:
+        idx = len(self.rows) + 1
+        row: dict[str, Any] = {
+            "id": f"00000000-0000-0000-0000-{idx:012d}",
+            "index": idx,
+            "period": period,
+            "timestamp": "00:00:00.000",
+            "minute": minute,
+            "second": second,
+            "type": {"id": 0, "name": type_},
+            "possession": self.possession,
+            "possession_team": team,
+            "play_pattern": {"id": 1, "name": "Regular Play"},
+            "team": team,
+        }
+        if player:
+            row["player"] = player
+        row.update(extra)
+        row.update(details or {})
+        self.rows.append(row)
+
+
+def _shot(xg: float, outcome: str, **extra: Any) -> dict[str, Any]:
+    return {
+        "statsbomb_xg": xg,
+        "outcome": {"id": 0, "name": outcome},
+        "end_location": [120, 40, 1.0],
+        "body_part": {"id": 0, "name": "Right Foot"},
+        "type": {"id": 87, "name": "Open Play"},
+        **extra,
+    }
+
+
+def events(shootout: bool = False) -> list[dict[str, Any]]:
+    e = _Events()
+    e.add("Starting XI", HOME, 1, 0)
+    e.add("Starting XI", AWAY, 1, 0)
+    e.add("Half Start", HOME, 1, 0)
+    e.add(
+        "Pass",
+        HOME,
+        1,
+        1,
+        player=_player("H", 1),
+        location=[60.0, 40.0],
+        details={
+            "pass": {"recipient": _player("H", 2), "length": 14.1, "end_location": [70.0, 30.0]}
+        },
+    )
+    e.add(
+        "Pass",
+        HOME,
+        1,
+        2,
+        player=_player("H", 2),
+        location=[70.0, 30.0],
+        details={
+            "pass": {
+                "length": 20.0,
+                "end_location": [90.0, 30.0],
+                "outcome": {"id": 9, "name": "Incomplete"},
+            }
+        },
+    )
+    e.add(
+        "Shot",
+        HOME,
+        1,
+        10,
+        player=_player("H", 9),
+        location=[108.0, 40.0],
+        shot=_shot(0.35, "Goal"),
+    )
+    e.possession += 1
+    e.add(
+        "Pass",
+        AWAY,
+        1,
+        29,
+        player=_player("A", 1),
+        location=[80.0, 20.0],
+        details={
+            "pass": {
+                "recipient": _player("A", 9),
+                "length": 25.0,
+                "end_location": [105.0, 30.0],
+                "shot_assist": True,
+            }
+        },
+    )
+    e.add(
+        "Shot",
+        AWAY,
+        1,
+        29,
+        5,
+        player=_player("A", 9),
+        location=[105.0, 30.0],
+        shot=_shot(0.12, "Saved"),
+    )
+    e.add(
+        "Pass",
+        AWAY,
+        1,
+        30,
+        player=_player("A", 1),
+        location=[90.0, 60.0],
+        details={
+            "pass": {
+                "recipient": _player("A", 10),
+                "length": 18.0,
+                "end_location": [110.0, 45.0],
+                "goal_assist": True,
+                "cross": True,
+            }
+        },
+    )
+    e.add(
+        "Shot",
+        AWAY,
+        1,
+        30,
+        4,
+        player=_player("A", 10),
+        location=[110.0, 45.0],
+        shot=_shot(0.50, "Goal"),
+    )
+    e.add(
+        "Carry",
+        AWAY,
+        1,
+        31,
+        player=_player("A", 3),
+        location=[50.0, 40.0],
+        carry={"end_location": [60.0, 42.0]},
+    )
+    e.add(
+        "Duel",
+        HOME,
+        1,
+        32,
+        player=_player("H", 4),
+        location=[40.0, 40.0],
+        duel={"type": {"id": 11, "name": "Tackle"}, "outcome": {"id": 4, "name": "Won"}},
+    )
+    e.add("Half End", HOME, 1, 46)
+    e.add("Half Start", HOME, 2, 45)
+    e.possession += 1
+    e.add(
+        "Substitution",
+        HOME,
+        2,
+        60,
+        player=_player("H", 11),
+        substitution={"replacement": _player("H", 12), "outcome": {"id": 103, "name": "Tactical"}},
+    )
+    e.add("Own Goal Against", AWAY, 2, 70, player=_player("A", 4), location=[3.0, 40.0])
+    e.add("Own Goal For", HOME, 2, 70, location=[117.0, 40.0])
+    e.add(
+        "Shot",
+        HOME,
+        2,
+        80,
+        player=_player("H", 12),
+        location=[95.0, 50.0],
+        shot=_shot(0.05, "Off T"),
+    )
+    e.add("Half End", HOME, 2, 93, 10)
+    if shootout:
+        e.add(
+            "Shot",
+            HOME,
+            5,
+            120,
+            player=_player("H", 9),
+            location=[108.0, 40.0],
+            shot=_shot(0.78, "Goal", type={"id": 88, "name": "Penalty"}),
+        )
+        e.add(
+            "Shot",
+            AWAY,
+            5,
+            120,
+            30,
+            player=_player("A", 9),
+            location=[108.0, 40.0],
+            shot=_shot(0.78, "Saved", type={"id": 88, "name": "Penalty"}),
+        )
+    return copy.deepcopy(e.rows)

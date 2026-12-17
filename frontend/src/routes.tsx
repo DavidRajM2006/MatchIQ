@@ -10,6 +10,8 @@ import { MatchListPage } from './features/cricket/MatchListPage'
 import { TeamPage } from './features/cricket/TeamPage'
 import { TeamsPage, VenuesPage } from './features/cricket/TeamsPage'
 import { VenuePage } from './features/cricket/VenuePage'
+import { FootballLayout } from './features/football/FootballLayout'
+import { FootballMatchListPage } from './features/football/FootballMatchListPage'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { SourcesPage } from './pages/SourcesPage'
 
@@ -42,6 +44,17 @@ export const routes: RouteObject[] = [
           {
             path: 'predictions',
             lazy: () => import('./features/cricket/PredictionsPage').then((m) => ({ Component: m.PredictionsPage })),
+          },
+        ],
+      },
+      {
+        path: '/football',
+        element: <FootballLayout />,
+        children: [
+          { index: true, element: <FootballMatchListPage /> },
+          {
+            path: 'matches/:matchId',
+            lazy: () => import('./features/football/FootballMatchPage').then((m) => ({ Component: m.FootballMatchPage })),
           },
         ],
       },

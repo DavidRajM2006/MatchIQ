@@ -16,3 +16,35 @@ class DataSourceRead(BaseModel):
     url: str | None
     licence: str
     attribution: str
+
+
+# References used by both sports' API responses.
+
+
+class SourceRef(BaseModel):
+    """Provenance attached to every response with imported data (always show the source)."""
+
+    slug: str
+    name: str
+    kind: DataKind
+    attribution: str
+
+
+class TeamRef(BaseModel):
+    id: int
+    name: str
+
+
+class TeamRead(TeamRef):
+    gender: str
+
+
+class PlayerRef(BaseModel):
+    id: int
+    name: str
+
+
+class VenueRef(BaseModel):
+    id: int
+    name: str
+    city: str | None

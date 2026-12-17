@@ -1,0 +1,174 @@
+"""Football tables (StatsBomb Open Data). Prefix `fb_`.
+
+Identity always comes from the source's own ids (competition, season, match, player,
+stadium), never from names. Every event belongs to a match and is keyed by its position
+in that match's event stream, so the shot and pass detail rows can be bulk-inserted.
+
+Pitch coordinates are StatsBomb's: x 0-120 (own goal -> opponent's goal), y 0-80, always
+from the point of view of the team performing the action.
+"""
+
+from datetime import date
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    Float,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Integer,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.db import Base
+
+
+class FootballCompetition(Base):
+    __tablename__ = "fb_competition"
+    __table_args__ = (UniqueConstraint("data_source_id", "external_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    data_source_id: Mapped[int] = mapped_column(ForeignKey("data_source.id"))
+    external_id: Mapped[str] = mapped_column(String(50))
+    name: Mapped[str] = mapped_column(String(200))
+    country: Mapped[str | None] = mapped_column(String(100))
+    gender: Mapped[str] = mapped_column(String(20))  # male | female
+    is_international: Mapped[bool] = mapped_column(Boolean)
+    is_youth: Mapped[bool] = mapped_column(Boolean)
+
+
+class FootballSeason(Base):
+    """One edition of a competition (e.g. FIFA World Cup 2022)."""
+
+    __tablename__ = "fb_season"
+    __table_args__ = (UniqueConstraint("competition_id", "external_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    competition_id: Mapped[int] = mapped_column(ForeignKey("fb_competition.id"))
+    external_id: Mapped[str] = mapped_column(String(50))
+    name: Mapped[str] = mapped_column(String(50))
+
+    competition: Mapped[FootballCompetition] = relationship()
+
+
+class FootballMatch(Base):
+    __tablename__ = "fb_match"
+    __table_args__ = (
+        UniqueConstraint("data_source_id", "external_id"),
+        CheckConstraint("home_team_id <> away_team_id", name="different_teams"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    data_source_id: Mapped[int] = mapped_column(ForeignKey("data_source.id"))
+    external_id: Mapped[str] = mapped_column(String(50))
+    # The source's last-updated stamp: re-imports skip matches whose stamp is unchanged.
+    source_updated: Mapped[str] = mapped_column(String(40))
+    season_id: Mapped[int] = mapped_column(ForeignKey("fb_season.id"), index=True)
+    match_date: Mapped[date] = mapped_column(Date, index=True)
+    kick_off: Mapped[str | None] = mapped_column(String(15))  # local time as given, "HH:MM:SS.sss"
+    stage: Mapped[str | None] = mapped_column(String(100))
+    match_week: Mapped[int | None] = mapped_column(SmallInteger)
+    home_team_id: Mapped[int] = mapped_column(ForeignKey("team.id"), index=True)
+    away_team_id: Mapped[int] = mapped_column(ForeignKey("team.id"), index=True)
+    home_score: Mapped[int] = mapped_column(SmallInteger)
+    away_score: Mapped[int] = mapped_column(SmallInteger)
+    # Penalty shoot-out goals (derived from events); null when there was no shoot-out.
+    home_penalties: Mapped[int | None] = mapped_column(SmallInteger)
+    away_penalties: Mapped[int | None] = mapped_column(SmallInteger)
+    venue_id: Mapped[int | None] = mapped_column(ForeignKey("venue.id"))
+    referee: Mapped[str | None] = mapped_column(String(200))
+    data_version: Mapped[str | None] = mapped_column(String(20))
+
+    season: Mapped[FootballSeason] = relationship()
+    lineups: Mapped[list["FootballLineupPlayer"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class FootballLineupPlayer(Base):
+    __tablename__ = "fb_lineup_player"
+
+    match_id: Mapped[int] = mapped_column(
+        ForeignKey("fb_match.id", ondelete="CASCADE"), primary_key=True
+    )
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"), primary_key=True, index=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("team.id"))
+    jersey_number: Mapped[int | None] = mapped_column(SmallInteger)
+    started: Mapped[bool] = mapped_column(Boolean)
+    position: Mapped[str | None] = mapped_column(String(50))  # first position played
+    # Minutes on the pitch, from the lineup's position spells (null if never came on).
+    minutes: Mapped[int | None] = mapped_column(SmallInteger)
+
+
+class FootballEvent(Base):
+    """One on-ball or off-ball action, in the order the source lists them."""
+
+    __tablename__ = "fb_event"
+    __table_args__ = (UniqueConstraint("external_id"),)
+
+    match_id: Mapped[int] = mapped_column(
+        ForeignKey("fb_match.id", ondelete="CASCADE"), primary_key=True
+    )
+    idx: Mapped[int] = mapped_column(Integer, primary_key=True)  # 1-based order within match
+    external_id: Mapped[str] = mapped_column(String(40))  # the source's UUID
+    period: Mapped[int] = mapped_column(SmallInteger)  # 1, 2; 3, 4 extra time; 5 shoot-out
+    minute: Mapped[int] = mapped_column(SmallInteger)
+    second: Mapped[int] = mapped_column(SmallInteger)
+    type: Mapped[str] = mapped_column(String(40), index=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("team.id"))
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"), index=True)
+    possession: Mapped[int] = mapped_column(Integer)
+    possession_team_id: Mapped[int] = mapped_column(ForeignKey("team.id"))
+    play_pattern: Mapped[str | None] = mapped_column(String(40))
+    x: Mapped[float | None] = mapped_column(Float)
+    y: Mapped[float | None] = mapped_column(Float)
+    end_x: Mapped[float | None] = mapped_column(Float)
+    end_y: Mapped[float | None] = mapped_column(Float)
+    outcome: Mapped[str | None] = mapped_column(String(40))
+    under_pressure: Mapped[bool] = mapped_column(Boolean, default=False)
+    duration: Mapped[float | None] = mapped_column(Float)
+
+
+class FootballShot(Base):
+    __tablename__ = "fb_shot"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["match_id", "idx"], ["fb_event.match_id", "fb_event.idx"], ondelete="CASCADE"
+        ),
+        CheckConstraint("xg >= 0 AND xg <= 1", name="xg_is_probability"),
+    )
+
+    match_id: Mapped[int] = mapped_column(primary_key=True)
+    idx: Mapped[int] = mapped_column(primary_key=True)
+    xg: Mapped[float] = mapped_column(Float)  # StatsBomb's expected-goals value
+    outcome: Mapped[str] = mapped_column(String(40))  # Goal, Saved, Off T, Blocked, ...
+    body_part: Mapped[str | None] = mapped_column(String(40))
+    technique: Mapped[str | None] = mapped_column(String(40))
+    shot_type: Mapped[str | None] = mapped_column(String(40))  # Open Play, Penalty, ...
+    end_z: Mapped[float | None] = mapped_column(Float)
+    first_time: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class FootballPass(Base):
+    __tablename__ = "fb_pass"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["match_id", "idx"], ["fb_event.match_id", "fb_event.idx"], ondelete="CASCADE"
+        ),
+    )
+
+    match_id: Mapped[int] = mapped_column(primary_key=True)
+    idx: Mapped[int] = mapped_column(primary_key=True)
+    recipient_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
+    length: Mapped[float | None] = mapped_column(Float)
+    height: Mapped[str | None] = mapped_column(String(40))
+    pass_type: Mapped[str | None] = mapped_column(String(40))  # Corner, Free Kick, Throw-in...
+    body_part: Mapped[str | None] = mapped_column(String(40))
+    completed: Mapped[bool] = mapped_column(Boolean)  # no outcome in the source = completed
+    is_cross: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_shot_assist: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_goal_assist: Mapped[bool] = mapped_column(Boolean, default=False)

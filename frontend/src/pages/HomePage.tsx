@@ -24,10 +24,17 @@ export function HomePage() {
             leaderboards, teams, venues, head-to-heads and T20 predictions.
           </p>
         </Link>
-        <div className="rounded-lg border border-dashed border-slate-300 p-6 text-slate-400">
-          <h2 className="text-lg font-semibold">Football</h2>
-          <p className="mt-2 text-sm">Coming in a later milestone.</p>
-        </div>
+        <Link
+          to="/football"
+          className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm transition hover:border-emerald-400 hover:shadow"
+        
+        >
+          <h2 className="text-lg font-semibold">Football →</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Tournaments from StatsBomb Open Data: results, team statistics, shot maps,
+            expected goals (xG) and lineups.
+          </p>
+        </Link>
       </section>
     </div>
   )

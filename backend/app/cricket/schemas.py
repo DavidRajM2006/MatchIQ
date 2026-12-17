@@ -2,36 +2,9 @@ from datetime import date
 
 from pydantic import BaseModel
 
-from app.shared.models import DataKind
+from app.shared.schemas import PlayerRef, SourceRef, TeamRead, TeamRef, VenueRef
 
-
-class SourceRef(BaseModel):
-    """Provenance attached to every cricket response (requirement: always show the source)."""
-
-    slug: str
-    name: str
-    kind: DataKind
-    attribution: str
-
-
-class TeamRef(BaseModel):
-    id: int
-    name: str
-
-
-class TeamRead(TeamRef):
-    gender: str
-
-
-class PlayerRef(BaseModel):
-    id: int
-    name: str
-
-
-class VenueRef(BaseModel):
-    id: int
-    name: str
-    city: str | None
+__all__ = ["PlayerRef", "SourceRef", "TeamRead", "TeamRef", "VenueRef"]  # re-exported
 
 
 class Outcome(BaseModel):

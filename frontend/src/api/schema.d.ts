@@ -443,6 +443,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/football/competitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Competitions
+         * @description Imported competitions and their seasons (with match counts).
+         */
+        get: operations["list_competitions_api_v1_football_competitions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Teams */
+        get: operations["list_teams_api_v1_football_teams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Matches
+         * @description Matches, newest first.
+         */
+        get: operations["list_matches_api_v1_football_matches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/matches/{match_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Match
+         * @description Result, team statistics, goals and lineups.
+         */
+        get: operations["get_match_api_v1_football_matches__match_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/matches/{match_id}/shots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shots
+         * @description Every shot with its location and xG (for shot maps and xG timelines).
+         */
+        get: operations["get_shots_api_v1_football_matches__match_id__shots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -715,6 +812,28 @@ export interface components {
             /** Model Version */
             model_version: string;
         };
+        /** CompetitionRead */
+        CompetitionRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Country */
+            country: string | null;
+            /** Gender */
+            gender: string;
+            /** Is International */
+            is_international: boolean;
+            /** Seasons */
+            seasons: components["schemas"]["SeasonRead"][];
+        };
+        /** CompetitionRef */
+        CompetitionRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /**
          * DataKind
          * @enum {string}
@@ -763,6 +882,88 @@ export interface components {
             player_out_id: number | null;
             /** Overs */
             overs: string;
+        };
+        /** FootballMatchDetail */
+        FootballMatchDetail: {
+            /** Id */
+            id: number;
+            /**
+             * Match Date
+             * Format: date
+             */
+            match_date: string;
+            competition: components["schemas"]["CompetitionRef"];
+            season: components["schemas"]["SeasonRef"];
+            /** Stage */
+            stage: string | null;
+            home_team: components["schemas"]["TeamRef"];
+            away_team: components["schemas"]["TeamRef"];
+            /** Home Score */
+            home_score: number;
+            /** Away Score */
+            away_score: number;
+            /** Home Penalties */
+            home_penalties: number | null;
+            /** Away Penalties */
+            away_penalties: number | null;
+            venue: components["schemas"]["VenueRef"] | null;
+            /** Summary */
+            summary: string;
+            /** Kick Off */
+            kick_off: string | null;
+            /** Referee */
+            referee: string | null;
+            /** Stats */
+            stats: components["schemas"]["TeamMatchStats"][];
+            /** Goals */
+            goals: components["schemas"]["GoalEntry"][];
+            /** Lineups */
+            lineups: components["schemas"]["TeamLineup"][];
+            source: components["schemas"]["SourceRef"];
+        };
+        /** FootballMatchSummary */
+        FootballMatchSummary: {
+            /** Id */
+            id: number;
+            /**
+             * Match Date
+             * Format: date
+             */
+            match_date: string;
+            competition: components["schemas"]["CompetitionRef"];
+            season: components["schemas"]["SeasonRef"];
+            /** Stage */
+            stage: string | null;
+            home_team: components["schemas"]["TeamRef"];
+            away_team: components["schemas"]["TeamRef"];
+            /** Home Score */
+            home_score: number;
+            /** Away Score */
+            away_score: number;
+            /** Home Penalties */
+            home_penalties: number | null;
+            /** Away Penalties */
+            away_penalties: number | null;
+            venue: components["schemas"]["VenueRef"] | null;
+            /** Summary */
+            summary: string;
+        };
+        /** GoalEntry */
+        GoalEntry: {
+            /** Period */
+            period: number;
+            /** Minute */
+            minute: number;
+            /** Second */
+            second: number;
+            team: components["schemas"]["TeamRef"];
+            scorer: components["schemas"]["PlayerRef"] | null;
+            /** Own Goal */
+            own_goal: boolean;
+            /** Penalty */
+            penalty: boolean;
+            /** Xg */
+            xg: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -847,6 +1048,18 @@ export interface components {
             /** Wickets */
             wickets: number;
         };
+        /** LineupEntry */
+        LineupEntry: {
+            player: components["schemas"]["PlayerRef"];
+            /** Jersey Number */
+            jersey_number: number | null;
+            /** Position */
+            position: string | null;
+            /** Started */
+            started: boolean;
+            /** Minutes */
+            minutes: number | null;
+        };
         /** MatchDetail */
         MatchDetail: {
             /** Id */
@@ -917,6 +1130,14 @@ export interface components {
             match_id: number;
             /** Innings */
             innings: components["schemas"]["InningsProgression"][];
+        };
+        /** MatchShots */
+        MatchShots: {
+            /** Match Id */
+            match_id: number;
+            /** Shots */
+            shots: components["schemas"]["ShotEntry"][];
+            source: components["schemas"]["SourceRef"];
         };
         /** MatchSummary */
         MatchSummary: {
@@ -1012,6 +1233,17 @@ export interface components {
             cumulative_runs: number;
             /** Cumulative Wickets */
             cumulative_wickets: number;
+        };
+        /** Page[FootballMatchSummary] */
+        Page_FootballMatchSummary_: {
+            /** Items */
+            items: components["schemas"]["FootballMatchSummary"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
         };
         /** Page[MatchSummary] */
         Page_MatchSummary_: {
@@ -1191,9 +1423,56 @@ export interface components {
             innings: components["schemas"]["InningsScorecard"][];
             source: components["schemas"]["SourceRef"];
         };
+        /** SeasonRead */
+        SeasonRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Matches */
+            matches: number;
+        };
+        /** SeasonRef */
+        SeasonRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** ShotEntry */
+        ShotEntry: {
+            /** Period */
+            period: number;
+            /** Minute */
+            minute: number;
+            /** Second */
+            second: number;
+            team: components["schemas"]["TeamRef"];
+            player: components["schemas"]["PlayerRef"] | null;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** End X */
+            end_x: number | null;
+            /** End Y */
+            end_y: number | null;
+            /** Xg */
+            xg: number;
+            /** Outcome */
+            outcome: string;
+            /** Is Goal */
+            is_goal: boolean;
+            /** On Target */
+            on_target: boolean;
+            /** Body Part */
+            body_part: string | null;
+            /** Shot Type */
+            shot_type: string | null;
+        };
         /**
          * SourceRef
-         * @description Provenance attached to every cricket response (requirement: always show the source).
+         * @description Provenance attached to every response with imported data (always show the source).
          */
         SourceRef: {
             /** Slug */
@@ -1215,6 +1494,36 @@ export interface components {
             team: components["schemas"]["TeamRef"];
             /** Matches */
             matches: number;
+        };
+        /** TeamLineup */
+        TeamLineup: {
+            team: components["schemas"]["TeamRef"];
+            /** Players */
+            players: components["schemas"]["LineupEntry"][];
+        };
+        /** TeamMatchStats */
+        TeamMatchStats: {
+            team: components["schemas"]["TeamRef"];
+            /** Goals */
+            goals: number;
+            /** Xg */
+            xg: number;
+            /** Shots */
+            shots: number;
+            /** Shots On Target */
+            shots_on_target: number;
+            /** Passes */
+            passes: number;
+            /** Passes Completed */
+            passes_completed: number;
+            /** Pass Accuracy */
+            pass_accuracy: number | null;
+            /** Possession */
+            possession: number | null;
+            /** Corners */
+            corners: number;
+            /** Fouls */
+            fouls: number;
         };
         /** TeamProfile */
         TeamProfile: {
@@ -2091,6 +2400,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MatchPredictions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_competitions_api_v1_football_competitions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitionRead"][];
+                };
+            };
+        };
+    };
+    list_teams_api_v1_football_teams_get: {
+        parameters: {
+            query?: {
+                gender?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_matches_api_v1_football_matches_get: {
+        parameters: {
+            query?: {
+                competition_id?: number | null;
+                season_id?: number | null;
+                team_id?: number | null;
+                gender?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_FootballMatchSummary_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_match_api_v1_football_matches__match_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FootballMatchDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_shots_api_v1_football_matches__match_id__shots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchShots"];
                 };
             };
             /** @description Validation Error */

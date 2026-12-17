@@ -19,7 +19,7 @@ ML-based statistical estimates and an AI analytics assistant.
 | M5 Cricket analytics: players, leaderboards, comparisons, head-to-head, charts | done |
 | M5b Cricket teams, venues, partnerships & fall of wickets | done |
 | M6 (cricket) T20 predictions: projected total & chase win probability | done (in review) |
-| M4 Football ingestion (StatsBomb) + endpoints + pages | next |
+| M4 Football ingestion (StatsBomb) + endpoints + pages | done |
 
 ## Backend — local setup (Windows, Git Bash)
 Requires Python 3.12–3.13 (3.15 is too new for some dependencies).
@@ -61,6 +61,19 @@ Download a JSON zip from https://cricsheet.org/downloads/ into `data/raw/` (giti
 
 Re-running is safe: unchanged matches are skipped, corrected ones (higher `meta.revision`) replaced.
 
+## Importing football data
+StatsBomb Open Data is free but under its own user agreement (see `docs/data-sources.md`):
+register at https://www.statsbomb.com/resource-centre first, and never commit the files.
+
+```bash
+.venv/Scripts/python -m app.football.ingest list                                # competitions & season ids
+.venv/Scripts/python -m app.football.ingest download --season 43/106 --season 55/282
+.venv/Scripts/python -m app.football.ingest import                              # everything downloaded
+```
+
+Files go to `data/raw/statsbomb/` (gitignored); downloads resume, and re-imports skip unchanged matches.
+Each match's score is recomputed from its events and the match is rejected if they disagree.
+
 ## Checks (same as CI)
 ```bash
 .venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .
@@ -91,5 +104,11 @@ Re-running is safe: unchanged matches are skipped, corrected ones (higher `meta.
 - `GET /api/v1/cricket/predictions/first-innings?balls=&runs=&wickets=&recent_runs=&recent_wickets=&gender=`
 - `GET /api/v1/cricket/predictions/chase?target=&runs=&balls=&wickets=&gender=`
 - `GET /api/v1/cricket/matches/{id}/predictions` — over-by-over replay for eligible T20 matches
+
+- `GET /api/v1/football/competitions` — competitions and seasons with match counts
+- `GET /api/v1/football/matches` — filters: `competition_id`, `season_id`, `team_id`, `gender`; paginated
+- `GET /api/v1/football/matches/{id}` — result, team stats (xG, shots, passes, possession…), goals, lineups
+- `GET /api/v1/football/matches/{id}/shots` — shots with location and xG (shot map, xG timeline)
+- `GET /api/v1/football/teams?gender=&q=`
 
 All errors use `application/problem+json` (RFC 7807).

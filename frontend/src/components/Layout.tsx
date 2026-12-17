@@ -17,12 +17,9 @@ export function Layout() {
             <NavLink to="/cricket" className={navClass}>
               Cricket
             </NavLink>
-            <span
-              className="cursor-not-allowed px-3 py-2 text-sm font-medium text-slate-400"
-              title="Coming in a later milestone"
-            >
+            <NavLink to="/football" className={navClass}>
               Football
-            </span>
+            </NavLink>
             <NavLink to="/sources" className={navClass}>
               Data sources
             </NavLink>
