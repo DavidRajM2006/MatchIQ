@@ -5,6 +5,7 @@ to start if it is missing instead of silently connecting somewhere unexpected.
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
@@ -19,6 +20,8 @@ class Settings(BaseSettings):
     database_url: str = Field(min_length=1)
     # Comma-separated, e.g. "http://localhost:5173,https://matchiq.example"
     cors_origins: str = "http://localhost:5173"
+    # Trained prediction models (created by `python -m app.cricket.ml`; not committed).
+    model_dir: Path = Path(__file__).resolve().parents[2] / "models"
 
     @property
     def cors_origin_list(self) -> list[str]:

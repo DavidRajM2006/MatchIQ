@@ -39,6 +39,10 @@ export const routes: RouteObject[] = [
           { path: 'teams/:teamId', element: <TeamPage /> },
           { path: 'venues', element: <VenuesPage /> },
           { path: 'venues/:venueId', element: <VenuePage /> },
+          {
+            path: 'predictions',
+            lazy: () => import('./features/cricket/PredictionsPage').then((m) => ({ Component: m.PredictionsPage })),
+          },
         ],
       },
       { path: '/sources', element: <SourcesPage /> },

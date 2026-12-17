@@ -9,6 +9,8 @@ dependencies = [
     "pydantic-settings>=2.6",
     "sqlalchemy>=2.0.36",
     "psycopg[binary]>=3.2",
+    "pandas>=2.2",
+    "scikit-learn>=1.6",
     "alembic>=1.14",
 ]
 
@@ -18,6 +20,7 @@ dev = [
     "httpx2",
     "ruff>=0.8",
     "mypy>=1.13",
+    "pandas-stubs",
 ]
 
 [build-system]
@@ -51,3 +54,8 @@ python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["alembic/"]
+
+[[tool.mypy.overrides]]
+# scikit-learn and joblib ship no type information.
+module = ["sklearn.*", "joblib"]
+ignore_missing_imports = true

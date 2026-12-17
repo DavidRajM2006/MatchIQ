@@ -1,13 +1,14 @@
 import { Fragment, type ReactNode, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
-import { useMatch, useProgression, useScorecard } from '../../api/hooks'
+import { useMatch, useMatchPredictions, useProgression, useScorecard } from '../../api/hooks'
 import type { MatchDetail } from '../../api/types'
 import { Attribution } from '../../components/Attribution'
 import { ErrorState, Loading } from '../../components/Feedback'
 import { SourceBadge } from '../../components/SourceBadge'
 import { formatDateRange, GENDER_LABEL, inningsTitle } from '../../lib/format'
 import { ManhattanCharts, WormChart } from './charts/MatchCharts'
+import { ProjectionChart, WinProbabilityChart } from './charts/PredictionCharts'
 import { InningsCard } from './InningsCard'
 
 export function MatchDetailPage() {
@@ -73,6 +74,8 @@ function MatchDetailView({ id }: { id: number }) {
 
       <MatchCharts id={id} />
 
+      {m.match_type === 'T20' && <MatchPredictionsSection id={id} />}
+
       <Attribution source={m.source} />
     </div>
   )
@@ -92,6 +95,38 @@ function MatchCharts({ id }: { id: number }) {
       </h2>
       <WormChart innings={innings} />
       <ManhattanCharts innings={innings} />
+    </section>
+  )
+}
+
+function MatchPredictionsSection({ id }: { id: number }) {
+  const p = useMatchPredictions(id)
+  // Predictions are an extra: if they are unavailable (e.g. models not trained), say so quietly.
+  if (p.isPending) return null
+  if (p.isError) {
+    return <p className="text-xs text-slate-500">Predictions unavailable: {p.error.message}</p>
+  }
+  const d = p.data
+  if (!d.eligible) return <p className="text-xs text-slate-500">No predictions for this match. {d.reason}</p>
+  return (
+    <section aria-labelledby="predictions-heading" className="space-y-4">
+      <div>
+        <h2 id="predictions-heading" className="text-lg font-semibold">
+          Predictions <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">Statistical estimate</span>
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
+          {d.in_training_data
+            ? 'A replay: the model learned from this match, so the lines look more certain than a live forecast would. '
+            : 'This match was not in the training data. '}
+          <Link to="/cricket/predictions" className="text-emerald-700 hover:underline">
+            How accurate are these?
+          </Link>
+        </p>
+      </div>
+      {d.first_innings.length > 0 && d.first_innings_team && d.first_innings_total !== null && (
+        <ProjectionChart points={d.first_innings} team={d.first_innings_team.name} finalTotal={d.first_innings_total} />
+      )}
+      {d.chase.length > 0 && d.chasing_team && <WinProbabilityChart points={d.chase} team={d.chasing_team.name} />}
     </section>
   )
 }

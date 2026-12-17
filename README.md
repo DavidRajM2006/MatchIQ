@@ -7,6 +7,7 @@ ML-based statistical estimates and an AI analytics assistant.
 - Decisions: [docs/adr/](docs/adr/)
 - Data sources & policy: [docs/data-sources.md](docs/data-sources.md)
 - How cricket statistics are calculated: [docs/cricket-statistics.md](docs/cricket-statistics.md)
+- T20 prediction models (method, accuracy, limits): [docs/cricket-predictions.md](docs/cricket-predictions.md)
 
 ## Status
 | Milestone | State |
@@ -16,7 +17,8 @@ ML-based statistical estimates and an AI analytics assistant.
 | M2 Cricket ingestion (Cricsheet) + match/scorecard endpoints | done |
 | M3 Frontend shell + cricket match list & scorecard pages | done |
 | M5 Cricket analytics: players, leaderboards, comparisons, head-to-head, charts | done |
-| M5b Cricket teams, venues, partnerships & fall of wickets | done (in review) |
+| M5b Cricket teams, venues, partnerships & fall of wickets | done |
+| M6 (cricket) T20 predictions: projected total & chase win probability | done (in review) |
 | M4 Football ingestion (StatsBomb) + endpoints + pages | next |
 
 ## Backend — local setup (Windows, Git Bash)
@@ -85,5 +87,9 @@ Re-running is safe: unchanged matches are skipped, corrected ones (higher `meta.
 - `GET /api/v1/cricket/teams/{id}?match_type=` — results per format, frequent opponents, top players
 - `GET /api/v1/cricket/venues?q=` and `GET /api/v1/cricket/venues/{id}?match_type=` — ground scoring & results
 - Scorecards include `partnerships` and `fall_of_wickets`; leaderboards also accept `venue_id`
+- `GET /api/v1/cricket/predictions/model` — model card: training data, hold-out accuracy, limitations
+- `GET /api/v1/cricket/predictions/first-innings?balls=&runs=&wickets=&recent_runs=&recent_wickets=&gender=`
+- `GET /api/v1/cricket/predictions/chase?target=&runs=&balls=&wickets=&gender=`
+- `GET /api/v1/cricket/matches/{id}/predictions` — over-by-over replay for eligible T20 matches
 
 All errors use `application/problem+json` (RFC 7807).

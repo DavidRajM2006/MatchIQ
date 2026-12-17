@@ -5,14 +5,18 @@ import { apiGet } from './client'
 import type {
   BattingLeader,
   BowlingLeader,
+  ChaseResult,
   DataSource,
   HeadToHead,
   MatchDetail,
+  MatchPredictions,
+  ModelCard,
   MatchPage,
   MatchProgression,
   PlayerInnings,
   PlayerProfile,
   PlayerSearchResult,
+  ProjectionResult,
   Scorecard,
   Team,
   TeamProfile,
@@ -186,5 +190,56 @@ export function useVenue(id: number | undefined, matchType?: string) {
     queryFn: ({ signal }) =>
       apiGet<VenueProfile>(`/cricket/venues/${id}`, { match_type: matchType }, signal),
     enabled: id !== undefined,
+  })
+}
+
+// ----------------------------------------------------------------- predictions (T20)
+
+export interface ProjectionQuery {
+  gender: string
+  balls: number
+  runs: number
+  wickets: number
+  recent_runs?: number
+  recent_wickets?: number
+}
+
+export interface ChaseQuery {
+  gender: string
+  target: number
+  runs: number
+  balls: number
+  wickets: number
+}
+
+export function useModelCard() {
+  return useQuery({
+    queryKey: ['cricket', 'model-card'],
+    queryFn: ({ signal }) => apiGet<ModelCard>('/cricket/predictions/model', {}, signal),
+    staleTime: 60 * 60_000,
+  })
+}
+
+/** Runs only once the form has been submitted (q defined). */
+export function useProjection(q: ProjectionQuery | undefined) {
+  return useQuery({
+    queryKey: ['cricket', 'projection', q],
+    queryFn: ({ signal }) => apiGet<ProjectionResult>('/cricket/predictions/first-innings', { ...q }, signal),
+    enabled: q !== undefined,
+  })
+}
+
+export function useChase(q: ChaseQuery | undefined) {
+  return useQuery({
+    queryKey: ['cricket', 'chase', q],
+    queryFn: ({ signal }) => apiGet<ChaseResult>('/cricket/predictions/chase', { ...q }, signal),
+    enabled: q !== undefined,
+  })
+}
+
+export function useMatchPredictions(id: number) {
+  return useQuery({
+    queryKey: ['cricket', 'match-predictions', id],
+    queryFn: ({ signal }) => apiGet<MatchPredictions>(`/cricket/matches/${id}/predictions`, {}, signal),
   })
 }

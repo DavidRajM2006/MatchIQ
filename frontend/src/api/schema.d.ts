@@ -363,6 +363,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cricket/predictions/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Model Card
+         * @description How the prediction models were trained, how accurate they are, and their limits.
+         */
+        get: operations["get_model_card_api_v1_cricket_predictions_model_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/predictions/first-innings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project First Innings
+         * @description Statistical estimates from match state only; see /cricket/predictions/model.
+         */
+        get: operations["project_first_innings_api_v1_cricket_predictions_first_innings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/predictions/chase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chase Win Probability
+         * @description Statistical estimates from match state only; see /cricket/predictions/model.
+         */
+        get: operations["chase_win_probability_api_v1_cricket_predictions_chase_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/matches/{match_id}/predictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Match Predictions
+         * @description Over-by-over projected total and chase win probability, replayed for one match.
+         */
+        get: operations["get_match_predictions_api_v1_cricket_matches__match_id__predictions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -565,6 +645,76 @@ export interface components {
             /** Five Wickets */
             five_wickets: number;
         };
+        /** CalibrationBin */
+        CalibrationBin: {
+            /** Lower */
+            lower: number;
+            /** Upper */
+            upper: number;
+            /** Predicted */
+            predicted: number;
+            /** Observed */
+            observed: number;
+            /** Count */
+            count: number;
+        };
+        /** ChaseMetrics */
+        ChaseMetrics: {
+            train: components["schemas"]["Period"];
+            test: components["schemas"]["Period"];
+            /** Log Loss */
+            log_loss: number;
+            /** Brier */
+            brier: number;
+            /** Accuracy */
+            accuracy: number;
+            /** Baseline */
+            baseline: string;
+            /** Baseline Log Loss */
+            baseline_log_loss: number;
+            /** Baseline Brier */
+            baseline_brier: number;
+            /** Chasing Win Rate */
+            chasing_win_rate: number;
+            /** Calibration */
+            calibration: components["schemas"]["CalibrationBin"][];
+        };
+        /** ChaseModelInfo */
+        ChaseModelInfo: {
+            /** Description */
+            description: string;
+            /** Inputs */
+            inputs: string[];
+            /** Algorithm */
+            algorithm: string;
+            metrics: components["schemas"]["ChaseMetrics"];
+        };
+        /** ChasePoint */
+        ChasePoint: {
+            /** Over */
+            over: number;
+            /** Balls */
+            balls: number;
+            /** Runs */
+            runs: number;
+            /** Wickets */
+            wickets: number;
+            /** Win Probability */
+            win_probability: number;
+        };
+        /** ChaseResult */
+        ChaseResult: {
+            /** Win Probability */
+            win_probability: number;
+            /** Runs Needed */
+            runs_needed: number;
+            /** Balls Left */
+            balls_left: number;
+            /** Required Run Rate */
+            required_run_rate: number | null;
+            /** Model Version */
+            model_version: string;
+        };
         /**
          * DataKind
          * @enum {string}
@@ -738,6 +888,29 @@ export interface components {
             squads: components["schemas"]["Squad"][];
             source: components["schemas"]["SourceRef"];
         };
+        /** MatchPredictions */
+        MatchPredictions: {
+            /** Match Id */
+            match_id: number;
+            /** Eligible */
+            eligible: boolean;
+            /** Reason */
+            reason: string | null;
+            /** Model Version */
+            model_version: string | null;
+            /** In Training Data */
+            in_training_data: boolean;
+            first_innings_team: components["schemas"]["TeamRef"] | null;
+            chasing_team: components["schemas"]["TeamRef"] | null;
+            /** First Innings Total */
+            first_innings_total: number | null;
+            /** Target */
+            target: number | null;
+            /** First Innings */
+            first_innings: components["schemas"]["ProjectionPoint"][];
+            /** Chase */
+            chase: components["schemas"]["ChasePoint"][];
+        };
         /** MatchProgression */
         MatchProgression: {
             /** Match Id */
@@ -773,6 +946,32 @@ export interface components {
             teams: components["schemas"]["TeamRef"][];
             venue: components["schemas"]["VenueRef"] | null;
             outcome: components["schemas"]["Outcome"];
+        };
+        /**
+         * ModelCard
+         * @description Everything needed to judge the predictions: data, method, accuracy, limitations.
+         */
+        ModelCard: {
+            /** Version */
+            version: string;
+            /** Trained At */
+            trained_at: string;
+            /**
+             * Test From
+             * Format: date
+             */
+            test_from: string;
+            /**
+             * Data To
+             * Format: date
+             */
+            data_to: string;
+            /** Eligible Matches */
+            eligible_matches: number;
+            /** Limitations */
+            limitations: string[];
+            projection: components["schemas"]["ProjectionModelInfo"];
+            chase: components["schemas"]["ChaseModelInfo"];
         };
         /** OpponentRecord */
         OpponentRecord: {
@@ -848,6 +1047,30 @@ export interface components {
             /** Unbroken */
             unbroken: boolean;
         };
+        /** Period */
+        Period: {
+            /** Matches */
+            matches: number;
+            /** Rows */
+            rows: number;
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+        };
+        /** PhaseError */
+        PhaseError: {
+            /** Model Mae */
+            model_mae: number;
+            /** Baseline Mae */
+            baseline_mae: number;
+        };
         /**
          * PlayerInnings
          * @description Most recent innings first.
@@ -900,6 +1123,65 @@ export interface components {
              * Format: date
              */
             last_match: string;
+        };
+        /** ProjectionMetrics */
+        ProjectionMetrics: {
+            train: components["schemas"]["Period"];
+            test: components["schemas"]["Period"];
+            /** Mae Runs */
+            mae_runs: number;
+            /** Baseline Mae Runs */
+            baseline_mae_runs: number;
+            /** Baseline */
+            baseline: string;
+            /** By Phase */
+            by_phase: {
+                [key: string]: components["schemas"]["PhaseError"];
+            };
+            /** Range Coverage */
+            range_coverage: number;
+            /** Range Avg Width Runs */
+            range_avg_width_runs: number;
+        };
+        /** ProjectionModelInfo */
+        ProjectionModelInfo: {
+            /** Description */
+            description: string;
+            /** Inputs */
+            inputs: string[];
+            /** Algorithm */
+            algorithm: string;
+            metrics: components["schemas"]["ProjectionMetrics"];
+        };
+        /** ProjectionPoint */
+        ProjectionPoint: {
+            /** Over */
+            over: number;
+            /** Balls */
+            balls: number;
+            /** Runs */
+            runs: number;
+            /** Wickets */
+            wickets: number;
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
+            /** High */
+            high: number;
+        };
+        /** ProjectionResult */
+        ProjectionResult: {
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
+            /** High */
+            high: number;
+            /** Run Rate Projection */
+            run_rate_projection: number | null;
+            /** Model Version */
+            model_version: string;
         };
         /** Scorecard */
         Scorecard: {
@@ -1680,6 +1962,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VenueProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_model_card_api_v1_cricket_predictions_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCard"];
+                };
+            };
+        };
+    };
+    project_first_innings_api_v1_cricket_predictions_first_innings_get: {
+        parameters: {
+            query: {
+                /** @description men's or women's cricket */
+                gender?: string;
+                /** @description legal balls bowled so far */
+                balls: number;
+                runs: number;
+                wickets: number;
+                /** @description runs in the last 5 overs (required after 5 overs) */
+                recent_runs?: number | null;
+                /** @description wickets in the last 5 overs */
+                recent_wickets?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chase_win_probability_api_v1_cricket_predictions_chase_get: {
+        parameters: {
+            query: {
+                /** @description men's or women's cricket */
+                gender?: string;
+                /** @description runs needed to win */
+                target: number;
+                runs: number;
+                /** @description legal balls bowled so far */
+                balls: number;
+                wickets: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChaseResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_match_predictions_api_v1_cricket_matches__match_id__predictions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchPredictions"];
                 };
             };
             /** @description Validation Error */

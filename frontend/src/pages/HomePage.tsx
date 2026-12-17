@@ -20,7 +20,8 @@ export function HomePage() {
         >
           <h2 className="text-lg font-semibold">Cricket →</h2>
           <p className="mt-2 text-sm text-slate-600">
-            Ball-by-ball match records and full scorecards from Cricsheet.
+            Men's and women's matches from Cricsheet: scorecards, player careers,
+            leaderboards, teams, venues, head-to-heads and T20 predictions.
           </p>
         </Link>
         <div className="rounded-lg border border-dashed border-slate-300 p-6 text-slate-400">

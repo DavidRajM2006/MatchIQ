@@ -368,3 +368,125 @@ class VenueProfile(BaseModel):
     top_batters: list[BattingLeader]
     top_bowlers: list[BowlingLeader]
     source: SourceRef
+
+
+# --------------------------------------------------------------------------- predictions
+
+
+class Period(BaseModel):
+    matches: int
+    rows: int
+    first: date
+    last: date
+
+
+class PhaseError(BaseModel):
+    model_mae: float
+    baseline_mae: float
+
+
+class ProjectionMetrics(BaseModel):
+    train: Period
+    test: Period
+    mae_runs: float
+    baseline_mae_runs: float
+    baseline: str
+    by_phase: dict[str, PhaseError]
+    range_coverage: float  # share of real totals inside the predicted range
+    range_avg_width_runs: float
+
+
+class CalibrationBin(BaseModel):
+    lower: float
+    upper: float
+    predicted: float
+    observed: float
+    count: int
+
+
+class ChaseMetrics(BaseModel):
+    train: Period
+    test: Period
+    log_loss: float
+    brier: float
+    accuracy: float
+    baseline: str
+    baseline_log_loss: float
+    baseline_brier: float
+    chasing_win_rate: float
+    calibration: list[CalibrationBin]
+
+
+class ProjectionModelInfo(BaseModel):
+    description: str
+    inputs: list[str]
+    algorithm: str
+    metrics: ProjectionMetrics
+
+
+class ChaseModelInfo(BaseModel):
+    description: str
+    inputs: list[str]
+    algorithm: str
+    metrics: ChaseMetrics
+
+
+class ModelCard(BaseModel):
+    """Everything needed to judge the predictions: data, method, accuracy, limitations."""
+
+    version: str
+    trained_at: str
+    test_from: date
+    data_to: date
+    eligible_matches: int
+    limitations: list[str]
+    projection: ProjectionModelInfo
+    chase: ChaseModelInfo
+
+
+class ProjectionResult(BaseModel):
+    low: int
+    median: int
+    high: int
+    run_rate_projection: int | None  # the scoreboard's projection, for comparison
+    model_version: str
+
+
+class ChaseResult(BaseModel):
+    win_probability: float
+    runs_needed: int
+    balls_left: int
+    required_run_rate: float | None
+    model_version: str
+
+
+class ProjectionPoint(BaseModel):
+    over: int  # overs completed (the last point may be a part over)
+    balls: int
+    runs: int
+    wickets: int
+    low: int
+    median: int
+    high: int
+
+
+class ChasePoint(BaseModel):
+    over: int
+    balls: int
+    runs: int
+    wickets: int
+    win_probability: float
+
+
+class MatchPredictions(BaseModel):
+    match_id: int
+    eligible: bool
+    reason: str | None  # why not, when not eligible
+    model_version: str | None
+    in_training_data: bool  # a replay of a match the model learned from
+    first_innings_team: TeamRef | None
+    chasing_team: TeamRef | None
+    first_innings_total: int | None
+    target: int | None
+    first_innings: list[ProjectionPoint]
+    chase: list[ChasePoint]

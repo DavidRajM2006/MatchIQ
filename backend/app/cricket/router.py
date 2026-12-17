@@ -7,18 +7,23 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.errors import AppError
 from app.core.pagination import Page, PageParams, page_params
-from app.cricket import analytics, service
+from app.cricket import analytics, predictions, service
 from app.cricket import repository as repo
+from app.cricket.ml import features
 from app.cricket.schemas import (
     BattingLeader,
     BowlingLeader,
+    ChaseResult,
     HeadToHead,
     MatchDetail,
+    MatchPredictions,
     MatchProgression,
     MatchSummary,
+    ModelCard,
     PlayerInnings,
     PlayerProfile,
     PlayerSearchResult,
+    ProjectionResult,
     Scorecard,
     TeamProfile,
     TeamRead,
@@ -209,3 +214,59 @@ def get_venue(
 ) -> VenueProfile:
     """Scoring and results at a ground: first-innings average, batting first vs second."""
     return analytics.venue_profile(db, venue_id, match_type)
+
+
+# ------------------------------------------------------------------- predictions (T20)
+
+Gender = Query("male", pattern="^(male|female)$", description="men's or women's cricket")
+_ESTIMATE = "Statistical estimates from match state only; see /cricket/predictions/model."
+
+
+@router.get("/predictions/model", response_model=ModelCard)
+def get_model_card() -> ModelCard:
+    """How the prediction models were trained, how accurate they are, and their limits."""
+    return predictions.model_card()
+
+
+@router.get("/predictions/first-innings", response_model=ProjectionResult, description=_ESTIMATE)
+def project_first_innings(
+    gender: str = Gender,
+    balls: int = Query(ge=0, le=119, description="legal balls bowled so far"),
+    runs: int = Query(ge=0, le=500),
+    wickets: int = Query(ge=0, le=9),
+    recent_runs: int | None = Query(
+        None, ge=0, le=500, description="runs in the last 5 overs (required after 5 overs)"
+    ),
+    recent_wickets: int | None = Query(None, ge=0, le=9, description="wickets in the last 5 overs"),
+) -> ProjectionResult:
+    """Likely final first-innings total of a 20-over T20 innings."""
+    if balls <= features.RECENT_BALLS:
+        # The "last 5 overs" are the whole innings so far.
+        recent_runs, recent_wickets = runs, wickets
+    elif recent_runs is None or recent_wickets is None:
+        raise AppError("After 5 overs, give recent_runs and recent_wickets (the last 5 overs)")
+    if recent_runs > runs or recent_wickets > wickets:
+        raise AppError("Runs and wickets in the last 5 overs can't exceed the innings totals")
+    return predictions.project(
+        gender == "female", balls, runs, wickets, recent_runs, recent_wickets
+    )
+
+
+@router.get("/predictions/chase", response_model=ChaseResult, description=_ESTIMATE)
+def chase_win_probability(
+    gender: str = Gender,
+    target: int = Query(ge=1, le=500, description="runs needed to win"),
+    runs: int = Query(ge=0, le=500),
+    balls: int = Query(ge=0, le=120, description="legal balls bowled so far"),
+    wickets: int = Query(ge=0, le=10),
+) -> ChaseResult:
+    """Chance that the chasing side wins a 20-over T20 match from this position."""
+    return predictions.chase(gender == "female", target, runs, balls, wickets)
+
+
+@router.get("/matches/{match_id}/predictions", response_model=MatchPredictions)
+def get_match_predictions(
+    match_id: int = MatchId, db: Session = Depends(get_db)
+) -> MatchPredictions:
+    """Over-by-over projected total and chase win probability, replayed for one match."""
+    return predictions.match_predictions(db, match_id)

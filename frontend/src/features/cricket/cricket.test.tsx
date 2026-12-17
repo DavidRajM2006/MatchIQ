@@ -3,6 +3,8 @@ import {
   battingLeaders,
   bowlingLeaders,
   headToHead,
+  matchPredictions,
+  modelCard,
   matchDetail,
   matchPage,
   playerInnings,
@@ -50,6 +52,14 @@ function mockCricketApi() {
         return { body: venues }
       case '/api/v1/cricket/venues/5':
         return { body: venueProfile }
+      case '/api/v1/cricket/matches/7/predictions':
+        return { body: matchPredictions }
+      case '/api/v1/cricket/predictions/model':
+        return { body: modelCard }
+      case '/api/v1/cricket/predictions/first-innings':
+        return { body: { low: 150, median: 179, high: 213, run_rate_projection: 170, model_version: 't20-test' } }
+      case '/api/v1/cricket/predictions/chase':
+        return { body: { win_probability: 0.24, runs_needed: 60, balls_left: 30, required_run_rate: 12, model_version: 't20-test' } }
       default:
         return undefined
     }
@@ -282,5 +292,73 @@ describe('partnerships, teams and venues', () => {
     fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'al' } })
     await vi.waitFor(() => expect(fetch.mock.calls.some(([u]) => String(u).includes('q=al'))).toBe(true))
     expect(fetch.mock.calls.some(([u]) => /q=a(&|$)/.test(String(u)))).toBe(false)
+  })
+})
+
+describe('predictions', () => {
+  it('shows the model card with honest comparisons and limitations', async () => {
+    mockCricketApi()
+    renderRoute('/cricket/predictions')
+    expect(await screen.findByRole('heading', { name: /How accurate are these/ })).toBeInTheDocument()
+    expect(screen.getByText(/run-rate rule: 24.3/)).toBeInTheDocument()
+    const phases = screen.getByRole('table', { name: /Average error in runs/ })
+    // late in the innings the simple rule wins, and the page shows it
+    const late = within(phases).getByText('after 18 overs').closest('tr')!
+    expect(within(late).getByText('4.1')).toHaveClass('font-semibold')
+    expect(screen.getByText('A statistical estimate, not a guarantee.')).toBeInTheDocument()
+  })
+
+  it('projects a first-innings total from scoreboard overs', async () => {
+    const fetch = mockCricketApi()
+    renderRoute('/cricket/predictions')
+    const card = await screen.findByRole('region', { name: 'Projected first-innings total' })
+    fireEvent.change(within(card).getByLabelText(/Overs bowled/), { target: { value: '12.3' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Estimate' }))
+    expect(await within(card).findByText('179')).toBeInTheDocument()
+    const call = fetch.mock.calls.map(([u]) => String(u)).find((u) => u.includes('first-innings'))!
+    expect(call).toContain('balls=75') // 12.3 overs = 12 overs and 3 balls
+    expect(call).toContain('recent_runs=45')
+  })
+
+  it('does not ask for the last 5 overs early in an innings, and rejects bad overs', async () => {
+    const fetch = mockCricketApi()
+    renderRoute('/cricket/predictions')
+    const card = await screen.findByRole('region', { name: 'Projected first-innings total' })
+    fireEvent.change(within(card).getByLabelText(/Overs bowled/), { target: { value: '4.2' } })
+    expect(within(card).queryByLabelText(/last 5 overs/)).not.toBeInTheDocument()
+    fireEvent.change(within(card).getByLabelText(/Overs bowled/), { target: { value: '12.7' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Estimate' }))
+    expect(within(card).getByRole('alert')).toHaveTextContent(/like 12.3/)
+    expect(fetch.mock.calls.some(([u]) => String(u).includes('first-innings'))).toBe(false)
+  })
+
+  it('estimates a chase', async () => {
+    mockCricketApi()
+    renderRoute('/cricket/predictions')
+    const card = await screen.findByRole('region', { name: 'Chase: chance of winning' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Estimate' }))
+    expect(await within(card).findByText('24%')).toBeInTheDocument()
+    expect(within(card).getByText(/Needs 60 off 30 balls/)).toBeInTheDocument()
+  })
+
+  it('explains when the models are not available', async () => {
+    mockFetch((url) =>
+      url.pathname === '/api/v1/cricket/predictions/model'
+        ? { status: 503, body: { title: 'Service Unavailable', detail: 'Prediction models have not been trained yet.' } }
+        : undefined,
+    )
+    renderRoute('/cricket/predictions')
+    expect(await screen.findByText(/have not been trained yet/)).toBeInTheDocument()
+  })
+
+  it('shows replayed predictions on a T20 match page, labelled as estimates', async () => {
+    mockCricketApi()
+    renderRoute('/cricket/matches/7')
+    expect(await screen.findByRole('heading', { name: /Predictions/ })).toBeInTheDocument()
+    expect(screen.getByText(/A replay: the model learned from this match/)).toBeInTheDocument()
+    const win = screen.getByRole('region', { name: /Win probability: Beta XI/ })
+    fireEvent.click(within(win).getByRole('button', { name: 'Table' }))
+    expect(within(win).getByText('42%')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Projected total: Alpha XI/ })).toBeInTheDocument()
   })
 })

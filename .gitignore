@@ -29,3 +29,6 @@ data/raw/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Trained ML models: rebuilt from the data with `python -m app.cricket.ml`
+backend/models/

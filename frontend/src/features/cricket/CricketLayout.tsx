@@ -27,6 +27,9 @@ export function CricketLayout() {
           <NavLink to="/cricket/venues" className={tabClass}>
             Venues
           </NavLink>
+          <NavLink to="/cricket/predictions" className={tabClass}>
+            Predictions
+          </NavLink>
           <NavLink to="/cricket/compare" className={tabClass}>
             Compare players
           </NavLink>

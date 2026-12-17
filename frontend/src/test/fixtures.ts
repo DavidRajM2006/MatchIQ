@@ -4,6 +4,8 @@ import type {
   BowlingLeader,
   HeadToHead,
   MatchDetail,
+  MatchPredictions,
+  ModelCard,
   MatchPage,
   MatchProgression,
   PlayerInnings,
@@ -250,4 +252,70 @@ export const venueProfile: VenueProfile = {
   top_batters: battingLeaders,
   top_bowlers: bowlingLeaders,
   source,
+}
+
+const period = (matches: number, first: string, last: string) => ({ matches, rows: matches * 100, first, last })
+
+export const modelCard: ModelCard = {
+  version: 't20-test',
+  trained_at: '2026-12-17T00:00:00+00:00',
+  test_from: '2025-09-03',
+  data_to: '2026-01-01',
+  eligible_matches: 500,
+  limitations: ['Uses only the match state.', 'A statistical estimate, not a guarantee.'],
+  projection: {
+    description: 'Final first-innings total.',
+    inputs: ['balls', 'runs', 'wickets'],
+    algorithm: 'test',
+    metrics: {
+      train: period(400, '2010-01-01', '2025-09-02'),
+      test: period(100, '2025-09-03', '2026-01-01'),
+      mae_runs: 18.4,
+      baseline_mae_runs: 24.3,
+      baseline: 'current run rate',
+      by_phase: {
+        'after 6 overs': { model_mae: 13.1, baseline_mae: 14.6 },
+        'after 18 overs': { model_mae: 4.2, baseline_mae: 4.1 },
+      },
+      range_coverage: 0.821,
+      range_avg_width_runs: 61.3,
+    },
+  },
+  chase: {
+    description: 'Chasing side wins.',
+    inputs: ['runs_needed', 'balls_left', 'wickets_left'],
+    algorithm: 'test',
+    metrics: {
+      train: period(400, '2010-01-01', '2025-09-02'),
+      test: period(100, '2025-09-03', '2026-01-01'),
+      log_loss: 0.3355,
+      brier: 0.1096,
+      accuracy: 0.839,
+      baseline: 'logistic',
+      baseline_log_loss: 0.3691,
+      baseline_brier: 0.1197,
+      chasing_win_rate: 0.438,
+      calibration: [{ lower: 0.5, upper: 0.6, predicted: 0.55, observed: 0.55, count: 6166 }],
+    },
+  },
+}
+
+export const matchPredictions: MatchPredictions = {
+  match_id: 7,
+  eligible: true,
+  reason: null,
+  model_version: 't20-test',
+  in_training_data: true,
+  first_innings_team: alpha,
+  chasing_team: beta,
+  first_innings_total: 20,
+  target: 21,
+  first_innings: [
+    { over: 0, balls: 0, runs: 0, wickets: 0, low: 120, median: 160, high: 200 },
+    { over: 1, balls: 6, runs: 14, wickets: 2, low: 110, median: 140, high: 180 },
+  ],
+  chase: [
+    { over: 0, balls: 0, runs: 0, wickets: 0, win_probability: 0.42 },
+    { over: 0, balls: 4, runs: 22, wickets: 0, win_probability: 1 },
+  ],
 }
