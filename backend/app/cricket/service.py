@@ -11,10 +11,12 @@ from app.cricket.schemas import (
     BattingEntry,
     BowlingEntry,
     ExtrasBreakdown,
+    FallOfWicketEntry,
     InningsScorecard,
     MatchDetail,
     MatchSummary,
     Outcome,
+    PartnershipEntry,
     PlayerRef,
     Scorecard,
     SourceRef,
@@ -179,6 +181,32 @@ def scorecard(db: Session, match_id: int) -> Scorecard:
                     for b in card.batting
                 ],
                 did_not_bat=card.did_not_bat,
+                partnerships=[
+                    PartnershipEntry(
+                        wicket=p.wicket,
+                        batter1=p.batter1,
+                        batter1_id=ids.get(p.batter1),
+                        batter1_runs=p.batter1_runs,
+                        batter2=p.batter2,
+                        batter2_id=ids.get(p.batter2),
+                        batter2_runs=p.batter2_runs,
+                        runs=p.runs,
+                        balls=p.balls,
+                        unbroken=not p.ended,
+                    )
+                    for p in card.partnerships
+                ],
+                fall_of_wickets=[
+                    FallOfWicketEntry(
+                        wicket=w.wicket,
+                        # penalty runs awarded before the innings are already on the board
+                        score=w.score + inn.penalty_runs_pre,
+                        player_out=w.player_out,
+                        player_out_id=ids.get(w.player_out),
+                        overs=f"{w.legal_balls // bpo}.{w.legal_balls % bpo}",
+                    )
+                    for w in card.fall_of_wickets
+                ],
                 bowling=[
                     BowlingEntry(
                         player_id=ids.get(b.name),

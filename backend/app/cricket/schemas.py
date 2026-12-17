@@ -106,6 +106,27 @@ class ExtrasBreakdown(BaseModel):
     total: int
 
 
+class PartnershipEntry(BaseModel):
+    wicket: int
+    batter1: str
+    batter1_id: int | None
+    batter1_runs: int
+    batter2: str
+    batter2_id: int | None
+    batter2_runs: int
+    runs: int  # includes extras
+    balls: int
+    unbroken: bool  # still together when the innings ended
+
+
+class FallOfWicketEntry(BaseModel):
+    wicket: int
+    score: int
+    player_out: str
+    player_out_id: int | None
+    overs: str
+
+
 class InningsScorecard(BaseModel):
     number: int
     batting_team: TeamRef
@@ -122,6 +143,8 @@ class InningsScorecard(BaseModel):
     batting: list[BattingEntry]
     did_not_bat: list[str]
     bowling: list[BowlingEntry]
+    partnerships: list[PartnershipEntry]
+    fall_of_wickets: list[FallOfWicketEntry]
 
 
 class Scorecard(BaseModel):
@@ -281,3 +304,67 @@ class InningsProgression(BaseModel):
 class MatchProgression(BaseModel):
     match_id: int
     innings: list[InningsProgression]
+
+
+# --------------------------------------------------------------------------- teams & venues
+
+
+class TeamRecord(BaseModel):
+    match_type: str
+    played: int
+    won: int
+    lost: int
+    tied: int
+    drawn: int
+    no_result: int
+    win_pct: float | None  # won / (played - no result), as a percentage
+    first_match: date
+    last_match: date
+
+
+class OpponentRecord(BaseModel):
+    opponent: TeamRef
+    played: int
+    won: int
+    lost: int
+
+
+class TeamProfile(BaseModel):
+    team: TeamRead
+    records: list[TeamRecord]
+    opponents: list[OpponentRecord]  # most frequent first
+    top_batters: list[BattingLeader]
+    top_bowlers: list[BowlingLeader]
+    source: SourceRef
+
+
+class VenueListItem(VenueRef):
+    matches: int
+
+
+class InningsTotal(BaseModel):
+    match_id: int
+    date: date
+    team: TeamRef
+    opponent: TeamRef
+    total: int
+    wickets: int
+
+
+class VenueRecord(BaseModel):
+    match_type: str
+    matches: int
+    results: int  # matches with a winner
+    won_batting_first: int
+    won_batting_second: int
+    avg_first_innings: float | None  # matches with a result only
+    highest_total: InningsTotal | None
+    lowest_all_out: InningsTotal | None  # lowest total with 10 wickets down
+
+
+class VenueProfile(BaseModel):
+    venue: VenueRef
+    records: list[VenueRecord]
+    top_batters: list[BattingLeader]
+    top_bowlers: list[BowlingLeader]
+    source: SourceRef

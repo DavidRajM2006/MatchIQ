@@ -35,6 +35,34 @@ official career records (e.g. matches Cricsheet does not have).
 | Best bowling | most wickets in an innings, then fewest runs |
 | Overs column | shown as balls when a career mixes 6- and 8-ball overs |
 
+## Partnerships & fall of wickets
+| Figure | Definition |
+|---|---|
+| Partnership | consecutive deliveries with the same two batters at the crease |
+| Partnership runs | all runs scored while together, **including extras** (so they add up to the total) |
+| Partnership balls | deliveries except wides |
+| Wicket column | the wicket the stand was for; a retirement ends a stand without adding a wicket, so two stands can share a number |
+| Unbroken (`*`) | the pair were still together when the innings ended |
+| Fall of wickets | team score and overs when each team wicket fell (penalty runs awarded before the innings included) |
+
+## Team pages
+| Figure | Definition |
+|---|---|
+| Won / lost | matches with a winner. A tie counts only as tied, even when a super over decided it (as in official records) |
+| Win % | won ÷ (played − no result) |
+| Top players | runs / wickets **for** that team (bowling: when the opponent was batting) |
+
+## Venue pages
+| Figure | Definition |
+|---|---|
+| Avg 1st inns | average total of the first innings, in matches that produced a winner |
+| Won batting 1st / 2nd | of matches with a winner, whether the side that batted first won |
+| Highest total | highest innings total at the ground (super overs excluded) |
+| Lowest all out | lowest total with 10 wickets down |
+
+Venues are identified by Cricsheet registry id, so different spellings of a ground's name
+count as one venue (the first-seen name is shown).
+
 ## Team records
 Head-to-head counts every imported match between the two teams. Teams are separate per
 gender ("India" men's and women's are different teams).

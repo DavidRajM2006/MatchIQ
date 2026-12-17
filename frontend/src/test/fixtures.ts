@@ -10,6 +10,9 @@ import type {
   PlayerProfile,
   Scorecard,
   SourceRef,
+  TeamProfile,
+  VenueListItem,
+  VenueProfile,
 } from '../api/types'
 
 export const source: SourceRef = {
@@ -62,6 +65,8 @@ const emptyInnings = {
   penalty_runs_pre: 0,
   penalty_runs_post: 0,
   did_not_bat: [],
+  partnerships: [],
+  fall_of_wickets: [],
 }
 
 export const scorecard: Scorecard = {
@@ -81,6 +86,14 @@ export const scorecard: Scorecard = {
         { player_id: 13, name: 'A3', dismissal: 'not out', runs: 7, balls: 3, fours: 0, sixes: 1, strike_rate: 233.33 },
       ],
       did_not_bat: ['A6'],
+      partnerships: [
+        { wicket: 1, batter1: 'A1', batter1_id: 11, batter1_runs: 4, batter2: 'A2', batter2_id: 12, batter2_runs: 0, runs: 6, balls: 4, unbroken: false },
+        { wicket: 3, batter1: 'A3', batter1_id: 13, batter1_runs: 0, batter2: 'A5', batter2_id: 15, batter2_runs: 0, runs: 0, balls: 6, unbroken: true },
+      ],
+      fall_of_wickets: [
+        { wicket: 1, score: 6, player_out: 'A2', player_out_id: 12, overs: '0.4' },
+        { wicket: 2, score: 14, player_out: 'A1', player_out_id: 11, overs: '1.0' },
+      ],
       bowling: [
         { player_id: 23, name: 'B3', overs: '2.0', maidens: 1, runs: 13, wickets: 1, economy: 6.5, wides: 1, noballs: 1 },
       ],
@@ -205,4 +218,36 @@ export const progression: MatchProgression = {
       overs: [{ over: 1, runs: 22, wickets: 0, cumulative_runs: 22, cumulative_wickets: 0 }],
     },
   ],
+}
+
+export const teamProfile: TeamProfile = {
+  team: { id: 1, name: 'Alpha XI', gender: 'male' },
+  records: [
+    { match_type: 'T20', played: 4, won: 1, lost: 2, tied: 0, drawn: 0, no_result: 1, win_pct: 33.3, first_match: '2025-01-02', last_match: '2026-01-02' },
+  ],
+  opponents: [{ opponent: { id: 2, name: 'Beta XI' }, played: 4, won: 1, lost: 2 }],
+  top_batters: battingLeaders,
+  top_bowlers: bowlingLeaders,
+  source,
+}
+
+export const venues: VenueListItem[] = [{ id: 5, name: 'Synthetic Oval', city: 'Testville', matches: 1234 }]
+
+export const venueProfile: VenueProfile = {
+  venue: { id: 5, name: 'Synthetic Oval', city: 'Testville' },
+  records: [
+    {
+      match_type: 'T20',
+      matches: 10,
+      results: 8,
+      won_batting_first: 3,
+      won_batting_second: 5,
+      avg_first_innings: 151.4,
+      highest_total: { match_id: 7, date: '2026-01-02', team: { id: 2, name: 'Beta XI' }, opponent: { id: 1, name: 'Alpha XI' }, total: 210, wickets: 4 },
+      lowest_all_out: null,
+    },
+  ],
+  top_batters: battingLeaders,
+  top_bowlers: bowlingLeaders,
+  source,
 }

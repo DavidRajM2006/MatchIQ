@@ -15,6 +15,9 @@ import type {
   PlayerSearchResult,
   Scorecard,
   Team,
+  TeamProfile,
+  VenueListItem,
+  VenueProfile,
 } from './types'
 
 export interface MatchFilters {
@@ -50,10 +53,10 @@ export function useScorecard(id: number) {
   })
 }
 
-export function useTeams(gender?: string) {
+export function useTeams(gender?: string, q?: string) {
   return useQuery({
-    queryKey: ['cricket', 'teams', gender],
-    queryFn: ({ signal }) => apiGet<Team[]>('/cricket/teams', { gender }, signal),
+    queryKey: ['cricket', 'teams', gender, q],
+    queryFn: ({ signal }) => apiGet<Team[]>('/cricket/teams', { gender, q }, signal),
     staleTime: 10 * 60_000,
   })
 }
@@ -156,5 +159,32 @@ export function useProgression(matchId: number) {
     queryKey: ['cricket', 'progression', matchId],
     queryFn: ({ signal }) =>
       apiGet<MatchProgression>(`/cricket/matches/${matchId}/progression`, {}, signal),
+  })
+}
+
+export function useTeam(id: number | undefined, matchType?: string) {
+  return useQuery({
+    queryKey: ['cricket', 'team', id, matchType],
+    queryFn: ({ signal }) =>
+      apiGet<TeamProfile>(`/cricket/teams/${id}`, { match_type: matchType }, signal),
+    enabled: id !== undefined,
+  })
+}
+
+export function useVenues(q?: string) {
+  return useQuery({
+    queryKey: ['cricket', 'venues', q],
+    queryFn: ({ signal }) => apiGet<VenueListItem[]>('/cricket/venues', { q, limit: 100 }, signal),
+    placeholderData: keepPreviousData,
+    staleTime: 10 * 60_000,
+  })
+}
+
+export function useVenue(id: number | undefined, matchType?: string) {
+  return useQuery({
+    queryKey: ['cricket', 'venue', id, matchType],
+    queryFn: ({ signal }) =>
+      apiGet<VenueProfile>(`/cricket/venues/${id}`, { match_type: matchType }, signal),
+    enabled: id !== undefined,
   })
 }

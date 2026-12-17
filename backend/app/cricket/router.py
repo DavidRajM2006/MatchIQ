@@ -20,7 +20,10 @@ from app.cricket.schemas import (
     PlayerProfile,
     PlayerSearchResult,
     Scorecard,
+    TeamProfile,
     TeamRead,
+    VenueListItem,
+    VenueProfile,
 )
 from app.cricket.stats import StatsFilters
 
@@ -101,8 +104,11 @@ def stats_filters(
     gender: str | None = Query(None, max_length=20),
     season: str | None = Query(None, max_length=20),
     team_id: int | None = Query(None, ge=1, description="only innings played for this team"),
+    venue_id: int | None = Query(None, ge=1, description="only matches at this venue"),
 ) -> StatsFilters:
-    return StatsFilters(match_type=match_type, gender=gender, season=season, team_id=team_id)
+    return StatsFilters(
+        match_type=match_type, gender=gender, season=season, team_id=team_id, venue_id=venue_id
+    )
 
 
 @router.get("/players", response_model=list[PlayerSearchResult])
@@ -173,3 +179,33 @@ def head_to_head(
 def get_progression(match_id: int = MatchId, db: Session = Depends(get_db)) -> MatchProgression:
     """Runs and wickets per over for each innings (worm and Manhattan charts)."""
     return analytics.match_progression(db, match_id)
+
+
+@router.get("/teams/{team_id}", response_model=TeamProfile)
+def get_team(
+    team_id: int = Path(ge=1, le=2**31 - 1),
+    match_type: str | None = Query(None, max_length=10),
+    db: Session = Depends(get_db),
+) -> TeamProfile:
+    """Results per format, most frequent opponents and the team's top players."""
+    return analytics.team_profile(db, team_id, match_type)
+
+
+@router.get("/venues", response_model=list[VenueListItem])
+def list_venues(
+    q: str | None = Query(None, min_length=2, max_length=60, description="name or city contains"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> list[VenueListItem]:
+    """Venues with imported matches, busiest first."""
+    return analytics.list_venues(db, q, limit)
+
+
+@router.get("/venues/{venue_id}", response_model=VenueProfile)
+def get_venue(
+    venue_id: int = Path(ge=1, le=2**31 - 1),
+    match_type: str | None = Query(None, max_length=10),
+    db: Session = Depends(get_db),
+) -> VenueProfile:
+    """Scoring and results at a ground: first-innings average, batting first vs second."""
+    return analytics.venue_profile(db, venue_id, match_type)

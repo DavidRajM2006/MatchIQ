@@ -10,6 +10,10 @@ Conventions used (standard scorecard practice):
 - Bowler's wickets: bowled, caught, c&b, lbw, stumped, hit wicket (not run outs etc.).
 - Maiden: a complete over bowled entirely by one bowler conceding no runs.
 - Team wickets exclude "retired hurt" / "retired not out".
+- Partnership: consecutive deliveries with the same two batters at the crease. Its runs
+  include extras; its balls exclude wides (as for balls faced). It ends when either
+  batter leaves (a wicket or a retirement).
+- Fall of wickets: team score and overs (legal balls) at each team wicket.
 """
 
 from collections import defaultdict
@@ -92,6 +96,27 @@ class Extras:
 
 
 @dataclass
+class Partnership:
+    wicket: int  # the wicket this partnership was for (1 = opening stand)
+    batter1: str  # the batter who arrived first
+    batter2: str
+    runs: int = 0
+    balls: int = 0
+    batter1_runs: int = 0
+    batter2_runs: int = 0
+    ended_by_wicket: bool = False
+    ended: bool = False
+
+
+@dataclass(frozen=True)
+class FallOfWicket:
+    wicket: int
+    score: int
+    player_out: str
+    legal_balls: int  # balls bowled in the innings when the wicket fell
+
+
+@dataclass
 class InningsCard:
     total: int
     wickets: int
@@ -100,6 +125,8 @@ class InningsCard:
     batting: list[BattingLine]
     bowling: list[BowlingLine]
     did_not_bat: list[str]
+    partnerships: list[Partnership] = field(default_factory=list)
+    fall_of_wickets: list[FallOfWicket] = field(default_factory=list)
 
     def overs(self, balls_per_over: int) -> str:
         return f"{self.legal_balls // balls_per_over}.{self.legal_balls % balls_per_over}"
@@ -134,6 +161,8 @@ def build_innings_card(
     extras = Extras()
     total = wickets = legal = 0
     overs: dict[int, list[DeliveryRow]] = defaultdict(list)
+    partnerships: list[Partnership] = []
+    fall: list[FallOfWicket] = []
 
     def bat(name: str) -> BattingLine:
         # dict preserves insertion order = order batters came to the crease
@@ -145,6 +174,20 @@ def build_innings_card(
             if line.dismissal_kind in NOT_A_TEAM_WICKET:  # retired hurt, came back later
                 line.dismissal, line.dismissal_kind = "not out", None
         overs[d.over_number].append(d)
+        order = list(batting)
+        pair = sorted((d.batter, d.non_striker), key=order.index)
+        current = partnerships[-1] if partnerships else None
+        if current is None or current.ended or [current.batter1, current.batter2] != pair:
+            if current is not None:
+                current.ended = True  # a batter changed without a recorded wicket
+            current = Partnership(wicket=wickets + 1, batter1=pair[0], batter2=pair[1])
+            partnerships.append(current)
+        current.runs += d.runs_total
+        current.balls += not d.wides
+        if d.batter == current.batter1:
+            current.batter1_runs += d.runs_batter
+        else:
+            current.batter2_runs += d.runs_batter
         total += d.runs_total
         extras.byes += d.byes
         extras.legbyes += d.legbyes
@@ -176,8 +219,11 @@ def build_innings_card(
             if w.kind in BOWLER_WICKET_KINDS:
                 out.bowler = d.bowler
                 bw.wickets += 1
+            current.ended = True
             if w.kind not in NOT_A_TEAM_WICKET:
                 wickets += 1
+                current.ended_by_wicket = True
+                fall.append(FallOfWicket(wickets, total, w.player_out, legal))
 
     for balls in overs.values():
         bowlers = {d.bowler for d in balls}
@@ -195,4 +241,6 @@ def build_innings_card(
         batting=list(batting.values()),
         bowling=list(bowling.values()),
         did_not_bat=did_not_bat,
+        partnerships=partnerships,
+        fall_of_wickets=fall,
     )

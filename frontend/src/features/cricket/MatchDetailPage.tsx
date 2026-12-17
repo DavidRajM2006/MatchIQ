@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { Fragment, type ReactNode, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { useMatch, useProgression, useScorecard } from '../../api/hooks'
@@ -108,7 +108,14 @@ function MatchHeader({ match: m }: { match: MatchDetail }) {
               .join(' · ')}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            {m.teams.map((t) => t.name).join(' vs ')}
+            {m.teams.map((t, i) => (
+              <Fragment key={t.id}>
+                {i > 0 && ' vs '}
+                <Link to={`/cricket/teams/${t.id}`} className="hover:text-emerald-700 hover:underline">
+                  {t.name}
+                </Link>
+              </Fragment>
+            ))}
           </h1>
         </div>
         <SourceBadge kind={m.source.kind} />
@@ -120,7 +127,15 @@ function MatchHeader({ match: m }: { match: MatchDetail }) {
           {m.match_type} · {GENDER_LABEL[m.gender] ?? m.gender}
           {m.scheduled_overs ? ` · ${m.scheduled_overs} overs` : ''}
         </Fact>
-        <Fact label="Venue">{[m.venue?.name, m.venue?.city].filter(Boolean).join(', ') || '–'}</Fact>
+        <Fact label="Venue">
+          {m.venue ? (
+            <Link to={`/cricket/venues/${m.venue.id}`} className="text-emerald-700 hover:underline">
+              {[m.venue.name, m.venue.city].filter(Boolean).join(', ')}
+            </Link>
+          ) : (
+            '–'
+          )}
+        </Fact>
         <Fact label="Toss">{toss}</Fact>
         <Fact label="Season">{m.season}</Fact>
       </dl>

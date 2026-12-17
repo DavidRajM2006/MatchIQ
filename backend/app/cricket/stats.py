@@ -49,6 +49,7 @@ class StatsFilters:
     gender: str | None = None
     season: str | None = None
     team_id: int | None = None  # the player's team (batting team for batting, etc.)
+    venue_id: int | None = None
 
 
 def _match_conditions(f: StatsFilters) -> list[Any]:
@@ -59,6 +60,8 @@ def _match_conditions(f: StatsFilters) -> list[Any]:
         conds.append(M.gender == f.gender)
     if f.season:
         conds.append(M.season == f.season)
+    if f.venue_id is not None:
+        conds.append(M.venue_id == f.venue_id)
     return conds
 
 

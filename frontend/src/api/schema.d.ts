@@ -303,6 +303,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cricket/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Team
+         * @description Results per format, most frequent opponents and the team's top players.
+         */
+        get: operations["get_team_api_v1_cricket_teams__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/venues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Venues
+         * @description Venues with imported matches, busiest first.
+         */
+        get: operations["list_venues_api_v1_cricket_venues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cricket/venues/{venue_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Venue
+         * @description Scoring and results at a ground: first-innings average, batting first vs second.
+         */
+        get: operations["get_venue_api_v1_cricket_venues__venue_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -541,6 +601,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** FallOfWicketEntry */
+        FallOfWicketEntry: {
+            /** Wicket */
+            wicket: number;
+            /** Score */
+            score: number;
+            /** Player Out */
+            player_out: string;
+            /** Player Out Id */
+            player_out_id: number | null;
+            /** Overs */
+            overs: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -603,6 +676,26 @@ export interface components {
             did_not_bat: string[];
             /** Bowling */
             bowling: components["schemas"]["BowlingEntry"][];
+            /** Partnerships */
+            partnerships: components["schemas"]["PartnershipEntry"][];
+            /** Fall Of Wickets */
+            fall_of_wickets: components["schemas"]["FallOfWicketEntry"][];
+        };
+        /** InningsTotal */
+        InningsTotal: {
+            /** Match Id */
+            match_id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            team: components["schemas"]["TeamRef"];
+            opponent: components["schemas"]["TeamRef"];
+            /** Total */
+            total: number;
+            /** Wickets */
+            wickets: number;
         };
         /** MatchDetail */
         MatchDetail: {
@@ -681,6 +774,16 @@ export interface components {
             venue: components["schemas"]["VenueRef"] | null;
             outcome: components["schemas"]["Outcome"];
         };
+        /** OpponentRecord */
+        OpponentRecord: {
+            opponent: components["schemas"]["TeamRef"];
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+        };
         /** Outcome */
         Outcome: {
             winner: components["schemas"]["TeamRef"] | null;
@@ -721,6 +824,29 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+        };
+        /** PartnershipEntry */
+        PartnershipEntry: {
+            /** Wicket */
+            wicket: number;
+            /** Batter1 */
+            batter1: string;
+            /** Batter1 Id */
+            batter1_id: number | null;
+            /** Batter1 Runs */
+            batter1_runs: number;
+            /** Batter2 */
+            batter2: string;
+            /** Batter2 Id */
+            batter2_id: number | null;
+            /** Batter2 Runs */
+            batter2_runs: number;
+            /** Runs */
+            runs: number;
+            /** Balls */
+            balls: number;
+            /** Unbroken */
+            unbroken: boolean;
         };
         /**
          * PlayerInnings
@@ -808,6 +934,19 @@ export interface components {
             /** Matches */
             matches: number;
         };
+        /** TeamProfile */
+        TeamProfile: {
+            team: components["schemas"]["TeamRead"];
+            /** Records */
+            records: components["schemas"]["TeamRecord"][];
+            /** Opponents */
+            opponents: components["schemas"]["OpponentRecord"][];
+            /** Top Batters */
+            top_batters: components["schemas"]["BattingLeader"][];
+            /** Top Bowlers */
+            top_bowlers: components["schemas"]["BowlingLeader"][];
+            source: components["schemas"]["SourceRef"];
+        };
         /** TeamRead */
         TeamRead: {
             /** Id */
@@ -816,6 +955,35 @@ export interface components {
             name: string;
             /** Gender */
             gender: string;
+        };
+        /** TeamRecord */
+        TeamRecord: {
+            /** Match Type */
+            match_type: string;
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+            /** Tied */
+            tied: number;
+            /** Drawn */
+            drawn: number;
+            /** No Result */
+            no_result: number;
+            /** Win Pct */
+            win_pct: number | null;
+            /**
+             * First Match
+             * Format: date
+             */
+            first_match: string;
+            /**
+             * Last Match
+             * Format: date
+             */
+            last_match: string;
         };
         /** TeamRef */
         TeamRef: {
@@ -836,6 +1004,45 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VenueListItem */
+        VenueListItem: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** City */
+            city: string | null;
+            /** Matches */
+            matches: number;
+        };
+        /** VenueProfile */
+        VenueProfile: {
+            venue: components["schemas"]["VenueRef"];
+            /** Records */
+            records: components["schemas"]["VenueRecord"][];
+            /** Top Batters */
+            top_batters: components["schemas"]["BattingLeader"][];
+            /** Top Bowlers */
+            top_bowlers: components["schemas"]["BowlingLeader"][];
+            source: components["schemas"]["SourceRef"];
+        };
+        /** VenueRecord */
+        VenueRecord: {
+            /** Match Type */
+            match_type: string;
+            /** Matches */
+            matches: number;
+            /** Results */
+            results: number;
+            /** Won Batting First */
+            won_batting_first: number;
+            /** Won Batting Second */
+            won_batting_second: number;
+            /** Avg First Innings */
+            avg_first_innings: number | null;
+            highest_total: components["schemas"]["InningsTotal"] | null;
+            lowest_all_out: components["schemas"]["InningsTotal"] | null;
         };
         /** VenueRef */
         VenueRef: {
@@ -1169,6 +1376,8 @@ export interface operations {
                 season?: string | null;
                 /** @description only innings played for this team */
                 team_id?: number | null;
+                /** @description only matches at this venue */
+                venue_id?: number | null;
             };
             header?: never;
             path: {
@@ -1207,6 +1416,8 @@ export interface operations {
                 season?: string | null;
                 /** @description only innings played for this team */
                 team_id?: number | null;
+                /** @description only matches at this venue */
+                venue_id?: number | null;
             };
             header?: never;
             path: {
@@ -1248,6 +1459,8 @@ export interface operations {
                 season?: string | null;
                 /** @description only innings played for this team */
                 team_id?: number | null;
+                /** @description only matches at this venue */
+                venue_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -1287,6 +1500,8 @@ export interface operations {
                 season?: string | null;
                 /** @description only innings played for this team */
                 team_id?: number | null;
+                /** @description only matches at this venue */
+                venue_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -1366,6 +1581,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MatchProgression"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_team_api_v1_cricket_teams__team_id__get: {
+        parameters: {
+            query?: {
+                match_type?: string | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_venues_api_v1_cricket_venues_get: {
+        parameters: {
+            query?: {
+                /** @description name or city contains */
+                q?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueListItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_venue_api_v1_cricket_venues__venue_id__get: {
+        parameters: {
+            query?: {
+                match_type?: string | null;
+            };
+            header?: never;
+            path: {
+                venue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueProfile"];
                 };
             };
             /** @description Validation Error */

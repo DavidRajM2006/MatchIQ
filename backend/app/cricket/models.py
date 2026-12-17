@@ -70,7 +70,7 @@ class CricketMatch(Base):
     end_date: Mapped[date] = mapped_column(Date)
     event_name: Mapped[str | None] = mapped_column(String(300))
     event_match_number: Mapped[int | None] = mapped_column(Integer)
-    venue_id: Mapped[int | None] = mapped_column(ForeignKey("venue.id"))
+    venue_id: Mapped[int | None] = mapped_column(ForeignKey("venue.id"), index=True)
     balls_per_over: Mapped[int] = mapped_column(SmallInteger)
     scheduled_overs: Mapped[int | None] = mapped_column(SmallInteger)
 

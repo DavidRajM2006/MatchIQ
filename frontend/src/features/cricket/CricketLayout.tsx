@@ -14,12 +14,18 @@ export function CricketLayout() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200">
-        <nav aria-label="Cricket" className="flex gap-5">
+        <nav aria-label="Cricket" className="flex flex-wrap gap-x-5 gap-y-1">
           <NavLink to="/cricket" end className={tabClass}>
             Matches
           </NavLink>
           <NavLink to="/cricket/leaders" className={tabClass}>
             Leaderboards
+          </NavLink>
+          <NavLink to="/cricket/teams" className={tabClass}>
+            Teams
+          </NavLink>
+          <NavLink to="/cricket/venues" className={tabClass}>
+            Venues
           </NavLink>
           <NavLink to="/cricket/compare" className={tabClass}>
             Compare players

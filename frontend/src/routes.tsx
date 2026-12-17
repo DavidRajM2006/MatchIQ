@@ -7,6 +7,9 @@ import { CricketLayout } from './features/cricket/CricketLayout'
 import { HeadToHeadPage } from './features/cricket/HeadToHeadPage'
 import { LeadersPage } from './features/cricket/LeadersPage'
 import { MatchListPage } from './features/cricket/MatchListPage'
+import { TeamPage } from './features/cricket/TeamPage'
+import { TeamsPage, VenuesPage } from './features/cricket/TeamsPage'
+import { VenuePage } from './features/cricket/VenuePage'
 import { HomePage, NotFoundPage } from './pages/HomePage'
 import { SourcesPage } from './pages/SourcesPage'
 
@@ -32,6 +35,10 @@ export const routes: RouteObject[] = [
           { path: 'leaders', element: <LeadersPage /> },
           { path: 'compare', element: <ComparePage /> },
           { path: 'head-to-head', element: <HeadToHeadPage /> },
+          { path: 'teams', element: <TeamsPage /> },
+          { path: 'teams/:teamId', element: <TeamPage /> },
+          { path: 'venues', element: <VenuesPage /> },
+          { path: 'venues/:venueId', element: <VenuePage /> },
         ],
       },
       { path: '/sources', element: <SourcesPage /> },

@@ -1,8 +1,9 @@
 """Service functions for player profiles, leaderboards, head-to-head and match progression."""
 
 from collections import defaultdict
+from typing import Any
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
@@ -25,7 +26,9 @@ from app.cricket.schemas import (
     BowlingLeader,
     HeadToHead,
     InningsProgression,
+    InningsTotal,
     MatchProgression,
+    OpponentRecord,
     OverPoint,
     PlayerInnings,
     PlayerProfile,
@@ -33,9 +36,16 @@ from app.cricket.schemas import (
     PlayerSearchResult,
     SourceRef,
     TeamCount,
+    TeamProfile,
+    TeamRead,
+    TeamRecord,
     TeamRef,
+    VenueListItem,
+    VenueProfile,
+    VenueRecord,
+    VenueRef,
 )
-from app.shared.models import Person
+from app.shared.models import Person, Team, Venue
 
 MP, M = CricketMatchPlayer, CricketMatch
 
@@ -378,3 +388,204 @@ def match_progression(db: Session, match_id: int) -> MatchProgression:
             )
         )
     return MatchProgression(match_id=match_id, innings=result)
+
+
+# --------------------------------------------------------------------------- team & venue pages
+
+
+def _source_for(db: Session, match_filter: ColumnElement[bool]) -> SourceRef:
+    source_id = db.scalar(select(M.data_source_id).where(match_filter).limit(1))
+    s = repo.get_source(db, source_id) if source_id is not None else None
+    if s is None:
+        raise NotFoundError("No imported matches")
+    return SourceRef(slug=s.slug, name=s.name, kind=s.kind, attribution=s.attribution)
+
+
+def team_profile(db: Session, team_id: int, match_type: str | None) -> TeamProfile:
+    team = db.get(Team, team_id)
+    if team is None or team.sport != "cricket":
+        raise NotFoundError(f"Cricket team {team_id} not found")
+    involved = or_(M.team1_id == team_id, M.team2_id == team_id)
+    conds = [involved] + ([M.match_type == match_type] if match_type else [])
+    won = case((M.winner_id == team_id, 1), else_=0)
+    lost = case((and_(M.winner_id.is_not(None), M.winner_id != team_id), 1), else_=0)
+
+    records = []
+    for r in db.execute(
+        select(
+            M.match_type,
+            func.count(),
+            func.sum(won),
+            func.sum(lost),
+            func.sum(case((M.result == "tie", 1), else_=0)),
+            func.sum(case((M.result == "draw", 1), else_=0)),
+            func.sum(case((M.result == "no result", 1), else_=0)),
+            func.min(M.start_date),
+            func.max(M.start_date),
+        )
+        .where(*conds)
+        .group_by(M.match_type)
+    ):
+        mt, played, w, lo, tied, drawn, nr, first, last = r
+        decided = played - nr
+        records.append(
+            TeamRecord(
+                match_type=mt,
+                played=played,
+                won=w,
+                lost=lo,
+                tied=tied,
+                drawn=drawn,
+                no_result=nr,
+                win_pct=round(w * 100 / decided, 1) if decided else None,
+                first_match=first,
+                last_match=last,
+            )
+        )
+    if not records and match_type is None:
+        raise NotFoundError(f"Cricket team {team_id} has no imported matches")
+    records.sort(key=lambda r: _format_order(r.match_type))
+
+    opponent = case((M.team1_id == team_id, M.team2_id), else_=M.team1_id)
+    opp_rows = db.execute(
+        select(opponent, func.count(), func.sum(won), func.sum(lost))
+        .where(*conds)
+        .group_by(opponent)
+        .order_by(func.count().desc(), opponent)
+        .limit(10)
+    ).all()
+    teams = _team_refs(db, {o for o, *_ in opp_rows})
+
+    f = stats.StatsFilters(match_type=match_type, team_id=team_id)
+    return TeamProfile(
+        team=TeamRead(id=team.id, name=team.name, gender=team.gender),
+        records=records,
+        opponents=[
+            OpponentRecord(opponent=teams[o], played=n, won=w, lost=lo) for o, n, w, lo in opp_rows
+        ],
+        top_batters=batting_leaders(db, f, "runs", 1, 5),
+        top_bowlers=bowling_leaders(db, f, "wickets", 1, 5),
+        source=_source_for(db, involved),
+    )
+
+
+def list_venues(db: Session, q: str | None, limit: int) -> list[VenueListItem]:
+    """Venues with at least one imported match, busiest first."""
+    stmt = (
+        select(Venue.id, Venue.name, Venue.city, func.count(M.id))
+        .join(M, M.venue_id == Venue.id)
+        .group_by(Venue.id, Venue.name, Venue.city)
+        .order_by(func.count(M.id).desc(), Venue.name)
+        .limit(limit)
+    )
+    if q:
+        pattern = f"%{_escape_like(q)}%"
+        stmt = stmt.where(
+            or_(Venue.name.ilike(pattern, escape="\\"), Venue.city.ilike(pattern, escape="\\"))
+        )
+    return [VenueListItem(id=i, name=n, city=c, matches=k) for i, n, c, k in db.execute(stmt)]
+
+
+def _innings_totals(db: Session, venue_id: int, match_type: str | None) -> list[dict[str, Any]]:
+    """Total and team wickets of every (non super over) innings played at the venue."""
+    Inn, D, W = CricketInnings, CricketDelivery, CricketWicket
+    conds = [M.venue_id == venue_id, Inn.is_super_over.is_(False)]
+    if match_type:
+        conds.append(M.match_type == match_type)
+    runs = (
+        select(D.innings_id, func.sum(D.runs_total).label("runs"))
+        .join(Inn, Inn.id == D.innings_id)
+        .join(M, M.id == Inn.match_id)
+        .where(*conds)
+        .group_by(D.innings_id)
+        .subquery()
+    )
+    wkts = (
+        select(D.innings_id, func.count().label("wickets"))
+        .join(W, W.delivery_id == D.id)
+        .join(Inn, Inn.id == D.innings_id)
+        .join(M, M.id == Inn.match_id)
+        .where(*conds, W.kind.not_in(NOT_A_TEAM_WICKET))
+        .group_by(D.innings_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(
+            Inn.match_id,
+            Inn.number,
+            Inn.batting_team_id,
+            M.team1_id,
+            M.team2_id,
+            M.match_type,
+            M.start_date,
+            M.winner_id,
+            (func.coalesce(runs.c.runs, 0) + Inn.penalty_runs_pre + Inn.penalty_runs_post).label(
+                "total"
+            ),
+            func.coalesce(wkts.c.wickets, 0).label("wickets"),
+        )
+        .join(M, M.id == Inn.match_id)
+        .outerjoin(runs, runs.c.innings_id == Inn.id)
+        .outerjoin(wkts, wkts.c.innings_id == Inn.id)
+        .where(*conds, Inn.forfeited.is_(False))
+        .order_by(Inn.match_id, Inn.number)
+    ).mappings()
+    return [dict(r) for r in rows]
+
+
+def venue_profile(db: Session, venue_id: int, match_type: str | None) -> VenueProfile:
+    venue = db.get(Venue, venue_id)
+    if venue is None:
+        raise NotFoundError(f"Venue {venue_id} not found")
+    innings = _innings_totals(db, venue_id, match_type)
+    if not innings and match_type is None:
+        raise NotFoundError(f"Venue {venue_id} has no imported cricket matches")
+
+    by_format: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in innings:
+        by_format[r["match_type"]].append(r)
+    teams = _team_refs(db, {t for r in innings for t in (r["team1_id"], r["team2_id"])})
+
+    def total_ref(r: dict[str, Any]) -> InningsTotal:
+        other = r["team2_id"] if r["batting_team_id"] == r["team1_id"] else r["team1_id"]
+        return InningsTotal(
+            match_id=r["match_id"],
+            date=r["start_date"],
+            team=teams[r["batting_team_id"]],
+            opponent=teams[other],
+            total=r["total"],
+            wickets=r["wickets"],
+        )
+
+    records = []
+    for mt, rows in by_format.items():
+        first = {r["match_id"]: r for r in rows if r["number"] == 1}
+        decided = [r for r in first.values() if r["winner_id"] is not None]
+        bat_first_won = sum(r["winner_id"] == r["batting_team_id"] for r in decided)
+        all_out = [r for r in rows if r["wickets"] >= 10]
+        highest = max(rows, key=lambda r: (r["total"], -r["match_id"]))
+        lowest = min(all_out, key=lambda r: (r["total"], r["match_id"])) if all_out else None
+        records.append(
+            VenueRecord(
+                match_type=mt,
+                matches=len({r["match_id"] for r in rows}),
+                results=len(decided),
+                won_batting_first=bat_first_won,
+                won_batting_second=len(decided) - bat_first_won,
+                avg_first_innings=(
+                    round(sum(r["total"] for r in decided) / len(decided), 1) if decided else None
+                ),
+                highest_total=total_ref(highest),
+                lowest_all_out=total_ref(lowest) if lowest else None,
+            )
+        )
+    records.sort(key=lambda r: _format_order(r.match_type))
+
+    f = stats.StatsFilters(match_type=match_type, venue_id=venue_id)
+    return VenueProfile(
+        venue=VenueRef(id=venue.id, name=venue.name, city=venue.city),
+        records=records,
+        top_batters=batting_leaders(db, f, "runs", 1, 5),
+        top_bowlers=bowling_leaders(db, f, "wickets", 1, 5),
+        source=_source_for(db, M.venue_id == venue_id),
+    )

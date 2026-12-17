@@ -9,6 +9,9 @@ import {
   playerProfile,
   progression,
   scorecard,
+  teamProfile,
+  venueProfile,
+  venues,
 } from '../../test/fixtures'
 import { mockFetch, renderRoute } from '../../test/utils'
 
@@ -41,6 +44,12 @@ function mockCricketApi() {
         return { body: bowlingLeaders }
       case '/api/v1/cricket/teams/1/head-to-head':
         return { body: headToHead }
+      case '/api/v1/cricket/teams/1':
+        return { body: teamProfile }
+      case '/api/v1/cricket/venues':
+        return { body: venues }
+      case '/api/v1/cricket/venues/5':
+        return { body: venueProfile }
       default:
         return undefined
     }
@@ -138,8 +147,8 @@ describe('player pages', () => {
   it('links scorecard names to player pages', async () => {
     mockCricketApi()
     renderRoute('/cricket/matches/7')
-    const link = await screen.findByRole('link', { name: 'A1' })
-    expect(link).toHaveAttribute('href', '/cricket/players/11')
+    const batting = await screen.findByRole('table', { name: /^Batting, Alpha XI/ })
+    expect(within(batting).getByRole('link', { name: 'A1' })).toHaveAttribute('href', '/cricket/players/11')
   })
 
   it('finds a player with the search box and opens their page', async () => {
@@ -204,5 +213,74 @@ describe('match charts', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Table' })[0])
     const table = screen.getByRole('table', { name: 'Runs after each over' })
     expect(within(table).getByText('14 (2w)')).toBeInTheDocument()
+  })
+})
+
+describe('partnerships, teams and venues', () => {
+  it('shows fall of wickets and partnerships on the scorecard', async () => {
+    mockCricketApi()
+    renderRoute('/cricket/matches/7')
+    expect(await screen.findByText(/6-1 \(A2, 0\.4 ov\), 14-2 \(A1, 1\.0 ov\)/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Partnerships (2)'))
+    const table = screen.getByRole('table', { name: /Partnerships/ })
+    const rows = within(table).getAllByRole('row')
+    expect(rows[1]).toHaveTextContent(/1st.*A1.*4.*A2.*0.*6.*4/)
+    expect(rows[2]).toHaveTextContent('0*') // unbroken stand
+  })
+
+  it('links team and venue names from the match header', async () => {
+    mockCricketApi()
+    renderRoute('/cricket/matches/7')
+    const heading = await screen.findByRole('heading', { level: 1 })
+    expect(within(heading).getByRole('link', { name: 'Alpha XI' })).toHaveAttribute('href', '/cricket/teams/1')
+  })
+
+  it('shows a team record, top players and opponents with a head-to-head link', async () => {
+    mockCricketApi()
+    renderRoute('/cricket/teams/1')
+    expect(await screen.findByRole('heading', { name: 'Alpha XI' })).toBeInTheDocument()
+    const results = screen.getByRole('table', { name: 'Results by format' })
+    expect(within(results).getByText('33.3')).toBeInTheDocument()
+    const opponents = screen.getByRole('table', { name: 'Most frequent opponents' })
+    expect(within(opponents).getByRole('link', { name: 'Head-to-head' })).toHaveAttribute(
+      'href',
+      '/cricket/head-to-head?gender=male&team=1&opponent=2',
+    )
+    expect(screen.getByRole('region', { name: /Top run-scorers for Alpha XI/ })).toBeInTheDocument()
+  })
+
+  it('sends the format filter for a team page', async () => {
+    const fetch = mockCricketApi()
+    renderRoute('/cricket/teams/1?format=ODI')
+    await screen.findByRole('heading', { name: 'Alpha XI' })
+    expect(fetch.mock.calls.some(([u]) => String(u).includes('/cricket/teams/1?match_type=ODI'))).toBe(true)
+  })
+
+  it('lists venues and shows a venue profile', async () => {
+    mockCricketApi()
+    renderRoute('/cricket/venues')
+    const link = await screen.findByRole('link', { name: /Synthetic Oval/ })
+    expect(link).toHaveAttribute('href', '/cricket/venues/5')
+    expect(link).toHaveTextContent('1,234 matches')
+  })
+
+  it('shows venue scoring with batting-first and second splits', async () => {
+    mockCricketApi()
+    renderRoute('/cricket/venues/5')
+    const table = await screen.findByRole('table', { name: /Scoring and results/ })
+    expect(within(table).getByText('151')).toBeInTheDocument()
+    expect(within(table).getByText('3 (38%)')).toBeInTheDocument()
+    expect(within(table).getByText('5 (63%)')).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: /210\/4/ })).toHaveAttribute('href', '/cricket/matches/7')
+  })
+
+  it('does not search teams until two letters are typed', async () => {
+    const fetch = mockCricketApi()
+    renderRoute('/cricket/teams')
+    await screen.findByRole('link', { name: /Alpha XI/ })
+    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'a' } })
+    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'al' } })
+    await vi.waitFor(() => expect(fetch.mock.calls.some(([u]) => String(u).includes('q=al'))).toBe(true))
+    expect(fetch.mock.calls.some(([u]) => /q=a(&|$)/.test(String(u)))).toBe(false)
   })
 })

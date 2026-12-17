@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import type { BattingEntry, BowlingEntry, InningsScorecard } from '../../api/types'
+import type { BattingEntry, BowlingEntry, InningsScorecard, PartnershipEntry } from '../../api/types'
 import { type Column, DataTable } from '../../components/DataTable'
 import { formatNumber, inningsTitle } from '../../lib/format'
 
@@ -34,6 +34,36 @@ const battingColumns: Column<BattingEntry>[] = [
     hint: 'Strike rate: runs per 100 balls',
     render: (b) => formatNumber(b.strike_rate),
   },
+]
+
+const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']
+
+const partnershipColumns: Column<PartnershipEntry>[] = [
+  { key: 'w', header: 'Wkt', hint: 'The wicket this partnership was for', render: (p) => ORDINAL[p.wicket] ?? p.wicket },
+  {
+    key: 'p',
+    header: 'Partners',
+    render: (p) => (
+      <span>
+        <PlayerName id={p.batter1_id} name={p.batter1} /> <span className="text-slate-500">{p.batter1_runs}</span>
+        {' & '}
+        <PlayerName id={p.batter2_id} name={p.batter2} /> <span className="text-slate-500">{p.batter2_runs}</span>
+      </span>
+    ),
+  },
+  {
+    key: 'r',
+    header: 'Runs',
+    align: 'right',
+    hint: 'Partnership runs, including extras',
+    render: (p) => (
+      <strong>
+        {p.runs}
+        {p.unbroken ? '*' : ''}
+      </strong>
+    ),
+  },
+  { key: 'b', header: 'Balls', align: 'right', render: (p) => p.balls },
 ]
 
 const bowlingColumns: Column<BowlingEntry>[] = [
@@ -107,6 +137,13 @@ export function InningsCard({ innings: inn }: { innings: InningsScorecard }) {
         </p>
       )}
 
+      {inn.fall_of_wickets.length > 0 && (
+        <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-600">
+          <span className="font-medium">Fall of wickets:</span>{' '}
+          {inn.fall_of_wickets.map((w) => `${w.score}-${w.wicket} (${w.player_out}, ${w.overs} ov)`).join(', ')}
+        </p>
+      )}
+
       <div className="border-t border-slate-200">
         <DataTable
           caption={`Bowling against ${inningsTitle(inn)}`}
@@ -115,6 +152,21 @@ export function InningsCard({ innings: inn }: { innings: InningsScorecard }) {
           rowKey={(b) => b.name}
         />
       </div>
+
+      {inn.partnerships.length > 0 && (
+        <details className="border-t border-slate-200">
+          <summary className="cursor-pointer px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            Partnerships ({inn.partnerships.length})
+          </summary>
+          <DataTable
+            caption={`Partnerships, ${inningsTitle(inn)}`}
+            columns={partnershipColumns}
+            rows={inn.partnerships}
+            rowKey={(p) => `${p.wicket}-${p.batter1}-${p.batter2}`}
+          />
+          <p className="px-4 pb-2 text-xs text-slate-500">* unbroken. A partnership also ends when a batter retires.</p>
+        </details>
+      )}
     </section>
   )
 }

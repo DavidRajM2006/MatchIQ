@@ -15,7 +15,8 @@ ML-based statistical estimates and an AI analytics assistant.
 | M1 Backend core (config, DB, errors, health, `/sources`, migrations, tests) | done |
 | M2 Cricket ingestion (Cricsheet) + match/scorecard endpoints | done |
 | M3 Frontend shell + cricket match list & scorecard pages | done |
-| M5 Cricket analytics: players, leaderboards, comparisons, head-to-head, charts | done (in review) |
+| M5 Cricket analytics: players, leaderboards, comparisons, head-to-head, charts | done |
+| M5b Cricket teams, venues, partnerships & fall of wickets | done (in review) |
 | M4 Football ingestion (StatsBomb) + endpoints + pages | next |
 
 ## Backend — local setup (Windows, Git Bash)
@@ -81,5 +82,8 @@ Re-running is safe: unchanged matches are skipped, corrected ones (higher `meta.
 - `GET /api/v1/cricket/leaders/batting|bowling` — `sort`, `min_innings`, `limit` + the same filters
 - `GET /api/v1/cricket/teams/{id}/head-to-head?opponent_id=&match_type=`
 - `GET /api/v1/cricket/matches/{id}/progression` — runs & wickets per over (charts)
+- `GET /api/v1/cricket/teams/{id}?match_type=` — results per format, frequent opponents, top players
+- `GET /api/v1/cricket/venues?q=` and `GET /api/v1/cricket/venues/{id}?match_type=` — ground scoring & results
+- Scorecards include `partnerships` and `fall_of_wickets`; leaderboards also accept `venue_id`
 
 All errors use `application/problem+json` (RFC 7807).
