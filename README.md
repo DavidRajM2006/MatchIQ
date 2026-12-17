@@ -24,7 +24,7 @@ ML-based statistical estimates and an AI analytics assistant.
 | M7 AI assistant ("Ask MatchIQ", Claude API with read-only statistics tools) | done |
 
 ## Quick start (after the one-time setup below)
-Open Docker Desktop, then in PowerShell from the repo folder run `.\start.ps1`.
+Open Docker Desktop, then double-click `start.cmd` in the repo folder (or run `.\start.cmd` in a terminal).
 It starts the database, the API (http://localhost:8000/docs) and the website
 (http://localhost:5173) and opens the browser. Close the two new windows to stop.
 

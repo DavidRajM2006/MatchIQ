@@ -1,5 +1,6 @@
 # Start MatchIQ locally: database (Docker), backend API and frontend, each in its own window.
-# Usage (PowerShell, from the repo folder):   .\start.ps1
+# Usage: double-click start.cmd, or in PowerShell from the repo folder:
+#   powershell -ExecutionPolicy Bypass -File .\start.ps1
 # Then open http://localhost:5173 . Close the two new windows to stop the app.
 
 $ErrorActionPreference = 'Stop'
@@ -15,10 +16,10 @@ Push-Location "$root\backend"
 Pop-Location
 
 Write-Host 'Starting the backend API on http://localhost:8000 ...'
-Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$root\backend'; .\.venv\Scripts\uvicorn.exe app.main:app --reload"
+Start-Process powershell -ArgumentList '-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', "Set-Location '$root\backend'; .\.venv\Scripts\uvicorn.exe app.main:app --reload"
 
 Write-Host 'Starting the website on http://localhost:5173 ...'
-Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$root\frontend'; npm run dev"
+Start-Process powershell -ArgumentList '-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', "Set-Location '$root\frontend'; npm.cmd run dev"
 
 Start-Sleep -Seconds 6
 Start-Process 'http://localhost:5173'
