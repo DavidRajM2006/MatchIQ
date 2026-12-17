@@ -14,7 +14,7 @@ import type { ChasePoint, ProjectionPoint } from '../../../api/types'
 import { ChartPanel } from '../../../components/charts/ChartPanel'
 import { AXIS, TEXT_PRIMARY, seriesColor } from '../../../components/charts/theme'
 import { type Column, DataTable } from '../../../components/DataTable'
-import { formatOvers } from '../../../lib/overs'
+import { formatOvers } from '../overs'
 
 const overTicks = [0, 5, 10, 15, 20]
 const xAxis = (

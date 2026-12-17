@@ -2,7 +2,7 @@ import type { ShotEntry, TeamRef } from '../../../api/types'
 import { ChartPanel } from '../../../components/charts/ChartPanel'
 import { AXIS, SURFACE, seriesColor } from '../../../components/charts/theme'
 import { type Column, DataTable } from '../../../components/DataTable'
-import { displayMinute } from '../../../lib/football'
+import { displayMinute } from '../clock'
 
 // StatsBomb pitch: 120 x 80, each team attacking towards x = 120 in its own events.
 const W = 120

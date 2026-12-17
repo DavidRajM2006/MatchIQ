@@ -605,11 +605,10 @@ def _innings_totals(db: Session, venue_id: int, match_type: str | None) -> list[
 
 def venue_profile(db: Session, venue_id: int, match_type: str | None) -> VenueProfile:
     venue = db.get(Venue, venue_id)
-    if venue is None:
-        raise NotFoundError(f"Venue {venue_id} not found")
+    # Venues are shared with football: a ground counts only if cricket was played there.
+    if venue is None or db.scalar(select(M.id).where(M.venue_id == venue_id).limit(1)) is None:
+        raise NotFoundError(f"Cricket venue {venue_id} not found")
     innings = _innings_totals(db, venue_id, match_type)
-    if not innings and match_type is None:
-        raise NotFoundError(f"Venue {venue_id} has no imported cricket matches")
 
     by_format: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in innings:

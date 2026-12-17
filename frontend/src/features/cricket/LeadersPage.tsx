@@ -1,10 +1,10 @@
 import { Link, useSearchParams } from 'react-router'
-import { useBattingLeaders, useBowlingLeaders, useSeasons } from '../../api/hooks'
+import { useBattingLeaders, useBowlingLeaders, useSeasons } from '../../api/cricketHooks'
 import type { BattingLeader, BowlingLeader } from '../../api/types'
 import { type Column, DataTable } from '../../components/DataTable'
 import { EmptyState, ErrorState, Loading } from '../../components/Feedback'
 import { Select } from '../../components/Select'
-import { FORMAT_OPTIONS, GENDER_OPTIONS } from '../../lib/options'
+import { FORMAT_OPTIONS, GENDER_OPTIONS } from './formats'
 import { formatNumber } from '../../lib/format'
 
 const BAT_SORTS = [

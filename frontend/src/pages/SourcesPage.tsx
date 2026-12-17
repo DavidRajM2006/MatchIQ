@@ -1,4 +1,4 @@
-import { useSources } from '../api/hooks'
+import { useSources } from '../api/sharedHooks'
 import { EmptyState, ErrorState, Loading } from '../components/Feedback'
 import { SourceBadge } from '../components/SourceBadge'
 

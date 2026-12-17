@@ -1,10 +1,11 @@
 import { Link, useSearchParams } from 'react-router'
-import { useHeadToHead, useMatches, useTeams } from '../../api/hooks'
+import { useHeadToHead, useMatches, useTeams } from '../../api/cricketHooks'
 import { EmptyState, ErrorState, Loading } from '../../components/Feedback'
 import { Pagination } from '../../components/Pagination'
 import { Select } from '../../components/Select'
-import { formatDateRange, matchFormat } from '../../lib/format'
-import { FORMAT_OPTIONS, GENDER_OPTIONS } from '../../lib/options'
+import { formatDateRange } from '../../lib/format'
+import { matchFormat } from './formats'
+import { FORMAT_OPTIONS, GENDER_OPTIONS } from './formats'
 
 const PAGE_SIZE = 10
 

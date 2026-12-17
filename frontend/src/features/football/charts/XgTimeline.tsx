@@ -12,7 +12,7 @@ import type { ShotEntry, TeamRef } from '../../../api/types'
 import { ChartPanel } from '../../../components/charts/ChartPanel'
 import { AXIS, SURFACE, seriesColor } from '../../../components/charts/theme'
 import { type Column, DataTable } from '../../../components/DataTable'
-import { displayMinute, plotMinute } from '../../../lib/football'
+import { displayMinute, plotMinute } from '../clock'
 
 interface Row {
   t: number

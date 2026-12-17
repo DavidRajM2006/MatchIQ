@@ -1,7 +1,7 @@
 import type { FieldingCareer, BattingCareer, BowlingCareer } from '../../api/types'
 import { type Column, DataTable } from '../../components/DataTable'
 import { formatNumber } from '../../lib/format'
-import { shortFormatLabel } from '../../lib/options'
+import { shortFormatLabel } from './formats'
 
 const battingColumns: Column<BattingCareer>[] = [
   { key: 'f', header: 'Format', render: (r) => <span className="font-medium">{shortFormatLabel(r.match_type)}</span> },

@@ -1,4 +1,4 @@
-import { displayMinute, plotMinute } from './football'
+import { displayMinute, plotMinute } from './clock'
 
 describe('football clock', () => {
   it('shows broadcast minutes, with stoppage time as 45+n', () => {

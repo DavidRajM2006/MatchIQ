@@ -1,4 +1,5 @@
-// Data-fetching hooks. TanStack Query handles caching, loading/error state, retries and
+// Cricket data-fetching hooks (kept apart from football, like the backend modules).
+// TanStack Query handles caching, loading/error state, retries and
 // cancelling requests that are no longer needed (e.g. when a filter changes quickly).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { apiGet } from './client'
@@ -6,7 +7,6 @@ import type {
   BattingLeader,
   BowlingLeader,
   ChaseResult,
-  DataSource,
   HeadToHead,
   MatchDetail,
   MatchPredictions,
@@ -71,14 +71,6 @@ export function useSeasons(matchType?: string, gender?: string) {
     queryFn: ({ signal }) =>
       apiGet<string[]>('/cricket/seasons', { match_type: matchType, gender }, signal),
     staleTime: 10 * 60_000,
-  })
-}
-
-export function useSources() {
-  return useQuery({
-    queryKey: ['sources'],
-    queryFn: ({ signal }) => apiGet<DataSource[]>('/sources', {}, signal),
-    staleTime: 60 * 60_000,
   })
 }
 

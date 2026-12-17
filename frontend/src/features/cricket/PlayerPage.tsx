@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
-import { usePlayer, usePlayerInnings } from '../../api/hooks'
+import { usePlayer, usePlayerInnings } from '../../api/cricketHooks'
 import type { PlayerProfile } from '../../api/types'
 import { Attribution } from '../../components/Attribution'
 import { DataTable } from '../../components/DataTable'

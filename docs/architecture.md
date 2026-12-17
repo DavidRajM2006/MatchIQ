@@ -5,6 +5,12 @@
 - Backend layers per module: `api` (routers + Pydantic schemas) → `services` (business logic) → `repositories` (SQLAlchemy 2.x queries) → DB.
 - `core/` holds shared concerns: config (pydantic-settings from env vars), DB session, errors, logging, pagination.
 - `football/` and `cricket/` are independent packages; they never import each other, only `core/` and `shared/` (people, teams, venues, data sources).
+- Shared tables mean every endpoint that takes a person, team or venue id checks it belongs to
+  its own sport (a footballer's id is "not found" under `/cricket`); `tests/test_sport_separation.py`
+  loads one match of each sport and requests every such endpoint across sports.
+- The frontend mirrors this: `features/cricket` and `features/football` never import each other,
+  each sport has its own hooks (`api/cricketHooks.ts`, `api/footballHooks.ts`), and shared folders
+  (`components`, `lib`, `pages`) import neither sport — enforced by `src/architecture.test.ts`.
 - Ingestion is offline: CLI jobs (`python -m ingest.cricsheet ...`) load raw files → Pandas clean/validate → bulk insert. The API only reads.
 - ML lives in `ml/`: training scripts write versioned model files + metrics; the API loads a model and serves predictions labelled "statistical estimate".
 - AI assistant: backend endpoint calls the Claude API with a fixed set of read-only tools (e.g. `get_player_stats`, `compare_players`) — never raw SQL from the model; answers cite the dataset they came from.

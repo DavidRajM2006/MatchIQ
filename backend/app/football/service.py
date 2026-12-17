@@ -24,6 +24,7 @@ from app.football.models import (
     FootballSeason,
     FootballShot,
 )
+from app.football.models import FootballPlayerMatch as PM
 from app.football.schemas import (
     CompetitionRead,
     CompetitionRef,
@@ -354,7 +355,8 @@ def match_shots(db: Session, match_id: int) -> MatchShots:
 def player_shots(
     db: Session, player_id: int, season_id: int | None, competition_id: int | None
 ) -> list[ShotEntry]:
-    if db.get(Person, player_id) is None:
+    # People are shared with cricket: only someone with a football lineup entry counts.
+    if db.scalar(select(PM.person_id).where(PM.person_id == player_id).limit(1)) is None:
         raise NotFoundError(f"Football player {player_id} not found")
     stmt = (
         select(E, S, M)

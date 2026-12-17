@@ -71,7 +71,9 @@ def get_match(db: Session, match_id: int) -> CricketMatch | None:
 def teams_by_id(db: Session, ids: set[int]) -> dict[int, Team]:
     if not ids:
         return {}
-    return {t.id: t for t in db.scalars(select(Team).where(Team.id.in_(ids)))}
+    # Teams are shared with football: only cricket teams are ever returned here.
+    stmt = select(Team).where(Team.id.in_(ids), Team.sport == "cricket")
+    return {t.id: t for t in db.scalars(stmt)}
 
 
 def venues_by_id(db: Session, ids: set[int]) -> dict[int, Venue]:

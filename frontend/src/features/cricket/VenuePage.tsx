@@ -1,6 +1,6 @@
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
-import { useVenue } from '../../api/hooks'
+import { useVenue } from '../../api/cricketHooks'
 import type { InningsTotal, VenueRecord } from '../../api/types'
 import { Attribution } from '../../components/Attribution'
 import { type Column, DataTable } from '../../components/DataTable'
@@ -8,9 +8,9 @@ import { EmptyState, ErrorState, Loading } from '../../components/Feedback'
 import { Select } from '../../components/Select'
 import { SourceBadge } from '../../components/SourceBadge'
 import { formatNumber } from '../../lib/format'
-import { FORMAT_OPTIONS } from '../../lib/options'
+import { FORMAT_OPTIONS } from './formats'
 import { TopPlayers } from './TopPlayers'
-import { shortFormatLabel } from '../../lib/options'
+import { shortFormatLabel } from './formats'
 
 function TotalLink({ total: t }: { total: InningsTotal | null }) {
   if (!t) return <span className="text-slate-400">–</span>

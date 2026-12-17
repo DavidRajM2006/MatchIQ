@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { usePlayerSearch } from '../../api/hooks'
+import { usePlayerSearch } from '../../api/cricketHooks'
 import type { PlayerSearchResult } from '../../api/types'
 
 interface Props {

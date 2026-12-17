@@ -1,14 +1,15 @@
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
-import { useMatches, useTeam } from '../../api/hooks'
+import { useMatches, useTeam } from '../../api/cricketHooks'
 import type { OpponentRecord, TeamProfile, TeamRecord } from '../../api/types'
 import { Attribution } from '../../components/Attribution'
 import { type Column, DataTable } from '../../components/DataTable'
 import { EmptyState, ErrorState, Loading } from '../../components/Feedback'
 import { Select } from '../../components/Select'
 import { SourceBadge } from '../../components/SourceBadge'
-import { formatDate, formatDateRange, formatNumber, GENDER_LABEL, matchFormat } from '../../lib/format'
-import { FORMAT_OPTIONS } from '../../lib/options'
+import { formatDate, formatDateRange, formatNumber, GENDER_LABEL } from '../../lib/format'
+import { matchFormat } from './formats'
+import { FORMAT_OPTIONS } from './formats'
 import { TopPlayers } from './TopPlayers'
 
 const recordCols: Column<TeamRecord>[] = [

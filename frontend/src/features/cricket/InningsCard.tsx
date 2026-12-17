@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
 import type { BattingEntry, BowlingEntry, InningsScorecard, PartnershipEntry } from '../../api/types'
 import { type Column, DataTable } from '../../components/DataTable'
-import { formatNumber, inningsTitle } from '../../lib/format'
+import { formatNumber } from '../../lib/format'
+import { inningsTitle } from './formats'
 
 function PlayerName({ id, name }: { id: number | null; name: string }) {
   if (id === null) return <span className="font-medium">{name}</span>
