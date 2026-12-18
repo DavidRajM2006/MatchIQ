@@ -1,152 +1,153 @@
-# MatchIQ
+<h1 align="center">MatchIQ</h1>
 
-Football and cricket analytics platform: statistics, player/team comparison, visualisation,
-ML-based statistical estimates and an AI analytics assistant.
+<p align="center">
+  Football and cricket analytics: match centres, player statistics, win predictions,
+  live scores and an AI assistant that answers from the data.
+</p>
 
-- Architecture & roadmap: [docs/architecture.md](docs/architecture.md)
-- Decisions: [docs/adr/](docs/adr/)
-- Data sources & policy: [docs/data-sources.md](docs/data-sources.md)
-- How cricket statistics are calculated: [docs/cricket-statistics.md](docs/cricket-statistics.md)
-- Live scores (setup, update frequency, limits): [docs/live-scores.md](docs/live-scores.md)
-- T20 prediction models (method, accuracy, limits): [docs/cricket-predictions.md](docs/cricket-predictions.md)
+<p align="center">
+  <a href="https://github.com/DavidRajM2006/MatchIQ/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DavidRajM2006/MatchIQ/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-059669"></a>
+  <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white">
+  <img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white">
+</p>
 
-## Status
-| Milestone | State |
+![Run progression and runs per over, 2024 T20 World Cup final](docs/images/cricket-charts.png)
+
+MatchIQ runs on your own computer. The code is here; the match data is not, because it belongs to
+its providers. You download the seasons you want with the commands below.
+
+## Features
+
+**Cricket** (Cricsheet, ball by ball)
+- Scorecards, partnerships, run progression and runs-per-over charts
+- Player careers by format, leaderboards, comparisons, team head-to-heads and venue records
+- T20 projected totals and chase win probability, with their measured accuracy on the page
+
+**Football** (StatsBomb Open Data)
+- Match pages with expected goals (xG), shot maps, timelines, formations and line-ups
+- League tables, tournaments, leaderboards, player and team profiles
+- An event explorer, including 360° player positions where available
+
+**Both sports**
+- Live scores, paced to fit a free API plan and always showing how old they are
+- "Ask MatchIQ": an AI assistant that can only answer through read-only statistics tools
+- Every page states its data source and whether the data is historical or live
+
+## Screenshots
+
+| Player career | T20 prediction accuracy |
 |---|---|
-| M0 Project setup | done |
-| M1 Backend core (config, DB, errors, health, `/sources`, migrations, tests) | done |
-| M2 Cricket ingestion (Cricsheet) + match/scorecard endpoints | done |
-| M3 Frontend shell + cricket match list & scorecard pages | done |
-| M5 Cricket analytics: players, leaderboards, comparisons, head-to-head, charts | done |
-| M5b Cricket teams, venues, partnerships & fall of wickets | done |
-| M6 (cricket) T20 predictions: projected total & chase win probability | done |
-| M4 Football ingestion (StatsBomb) + match pages | done |
-| M4b Football players, leaderboards, comparison, teams, tournaments; cricket names, T20I & fielding | done |
-| M7 AI assistant ("Ask MatchIQ", Claude API with read-only statistics tools) | done |
-| M4c Football: every StatsBomb detail (all events, managers, formations, 360), all 80 seasons, league tables | done |
-| M8 Live scores for both sports (Highlightly, kept apart from the statistics) | done |
+| ![Virat Kohli's career by format](docs/images/cricket-player.png) | ![Prediction models compared with simple rules](docs/images/predictions.png) |
+| **2022 World Cup final: shots and xG** | **Premier League 2015/16** |
+| ![Shot map and expected goals](docs/images/football-charts.png) | ![League table and top players](docs/images/football-season.png) |
 
-## Quick start (after the one-time setup below)
-Open Docker Desktop, then double-click `start.cmd` in the repo folder (or run `.\start.cmd` in a terminal).
-It starts the database, the API (http://localhost:8000/docs) and the website
-(http://localhost:5173) and opens the browser. Close the two new windows to stop.
+Cricket data: [Cricsheet](https://cricsheet.org) (ODC-BY 1.0). Football data provided by StatsBomb:
 
-## Backend — local setup (Windows, Git Bash)
-Requires Python 3.12–3.13 (3.15 is too new for some dependencies).
+<img src="frontend/public/statsbomb-logo.png" alt="StatsBomb" width="180">
+
+## How it is built
+
+| Part | Technology |
+|---|---|
+| API | Python, FastAPI, SQLAlchemy 2, Pydantic, Alembic |
+| Database | PostgreSQL 17 |
+| Website | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, Recharts |
+| Predictions | scikit-learn |
+| Assistant | Claude API with tool use and streamed answers |
+| Quality | pytest, Vitest, strict mypy, Ruff, Oxlint, GitHub Actions |
+
+```mermaid
+flowchart LR
+ " "   C[Cricsheet files] --> I[Importers and checks]
+  S[StatsBomb files] --> I
+  I --> DB[(PostgreSQL)]
+  DB --> API[FastAPI]
+  H[Live score provider] --> API
+  API <--> A[Claude API]
+  API --> W[React website]
+```
+
+Cricket and football are separate modules that never import each other, which automated tests
+enforce. More in [docs/architecture.md](docs/architecture.md).
+
+## Getting started
+
+You need [Docker](https://www.docker.com/products/docker-desktop/), Python 3.12 or 3.13 and
+Node.js 22 or newer.
+
+**1. Get the code and start the database**
+
+```bash
+git clone https://github.com/DavidRajM2006/MatchIQ.git
+cd MatchIQ
+cp .env.example backend/.env
+docker compose up -d
+```
+
+**2. Set up the backend**
 
 ```bash
 cd backend
-py -3.13 -m venv .venv
-.venv/Scripts/python -m pip install -e ".[dev]"
-cp ../.env.example .env          # then edit values
+python -m venv .venv
+source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+alembic upgrade head
 ```
 
-Database: either `docker compose up -d` from the repo root (needs Docker Desktop), or install
-PostgreSQL locally and set `DATABASE_URL` in `backend/.env`.
+**3. Import some matches** (still in `backend`)
 
 ```bash
-.venv/Scripts/alembic upgrade head          # create tables
-.venv/Scripts/uvicorn app.main:app --reload # http://localhost:8000/docs
+# Cricket: download a JSON archive from https://cricsheet.org/downloads/ into data/raw/, then
+python -m app.cricket.ingest ../data/raw/ipl_json.zip
+python -m app.cricket.ingest.register        # full names, so "Virat Kohli" finds V Kohli
+
+# Football: read StatsBomb's terms first (docs/data-sources.md), then for the 2022 World Cup
+python -m app.football.ingest download --season 43/106
+python -m app.football.ingest import
 ```
 
-## Frontend — local setup
-Requires Node.js 22+. With the backend running on port 8000:
+**4. Start the API and the website**, in two terminals
 
 ```bash
-cd frontend
-npm install
-npm run dev        # http://localhost:5173 (Vite forwards /api to the backend)
+uvicorn app.main:app --reload                # in backend/
+npm install && npm run dev                   # in frontend/
 ```
 
-Other scripts: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
-After changing the API, regenerate the TypeScript types with `npm run gen:api` (backend must be running).
+Open http://localhost:5173. On Windows, double-clicking `start.cmd` does step 4 from then on.
 
-## Importing cricket data
-Download a JSON zip from https://cricsheet.org/downloads/ into `data/raw/` (gitignored), then:
+<details>
+<summary><b>More data and optional features</b></summary>
 
-```bash
-.venv/Scripts/python -m app.cricket.ingest ../data/raw/t20s_json.zip          # whole archive
-.venv/Scripts/python -m app.cricket.ingest ../data/raw/ipl_json.zip --limit 20
-```
+- **All football seasons:** `python -m app.football.ingest download --all` then `import`. About 16 GB
+  of files, an 11 GB database and a few hours. `python -m app.football.ingest list` shows the seasons.
+- **Predictions:** `python -m app.cricket.ml` trains the models from your imported T20 matches.
+  The published accuracy figures come from the full Cricsheet T20 archive (`t20s_json.zip`) plus the IPL.
+- **Live scores:** add a free Highlightly key to `backend/.env`. See [docs/live-scores.md](docs/live-scores.md).
+- **AI assistant:** add a Claude API key to `backend/.env`; usage is billed to your own account.
+  See [docs/assistant.md](docs/assistant.md).
 
-Re-running is safe: unchanged matches are skipped, corrected ones (higher `meta.revision`) replaced.
+</details>
 
-Then add Cricsheet's player register (unique names and other names, so "Rohit Sharma" finds RG Sharma):
+## Documentation
 
-```bash
-.venv/Scripts/python -m app.cricket.ingest.register          # downloads people.csv & names.csv
-```
+- [Architecture](docs/architecture.md) and [design decisions](docs/adr/)
+- [API reference](docs/api.md)
+- How the numbers are calculated: [cricket](docs/cricket-statistics.md), [football](docs/football-statistics.md), [T20 predictions](docs/cricket-predictions.md)
+- [Data sources and licences](docs/data-sources.md), [live scores](docs/live-scores.md), [AI assistant](docs/assistant.md)
+- [Contributing](CONTRIBUTING.md)
 
-## Importing football data
-StatsBomb Open Data is free but under its own user agreement (see `docs/data-sources.md`):
-register at https://www.statsbomb.com/resource-centre first, and never commit the files.
+## Licence and data
 
-```bash
-.venv/Scripts/python -m app.football.ingest list                                # competitions & season ids
-.venv/Scripts/python -m app.football.ingest download --season 43/106 --season 55/282
-.venv/Scripts/python -m app.football.ingest download --all                      # every season, ~16 GB
-.venv/Scripts/python -m app.football.ingest import                              # everything downloaded
-```
+The code is released under the [MIT licence](LICENSE). **That does not cover the data or the
+StatsBomb logo**, which remain under their owners' terms:
 
-Files go to `data/raw/statsbomb/` (gitignored); downloads resume (run again to retry failed files),
-and re-imports skip unchanged matches. 360 files are downloaded for the matches that have them.
-Importing all 80 seasons takes a few hours.
-After upgrading MatchIQ, add `--force` to rebuild every match with the new code.
-Each match's score is recomputed from its events and the match is rejected if they disagree.
+- **Cricsheet:** Open Data Commons Attribution License. One match file is included as a test fixture.
+- **StatsBomb Open Data:** non-commercial use with credit and logo; the data may not be redistributed.
+  No StatsBomb data is included here. If you host MatchIQ publicly, set `FOOTBALL_EVENT_EXPLORER=false`.
+- **Highlightly:** live data may be shown to your users but not supplied to others, for example through
+  your own API. Protect or disable the live endpoints before hosting publicly.
 
-## AI assistant (optional)
-The "Ask AI" page needs a Claude API account (Claude Console, separate from claude.ai).
-Sign in on this computer with `ant auth login`, or put `ANTHROPIC_API_KEY=...` in
-`backend/.env`, then restart the backend. Limits, costs and privacy: [docs/assistant.md](docs/assistant.md).
-
-## Live scores (optional)
-Put a free Highlightly key in `backend/.env` as `HIGHLIGHTLY_API_KEY=...` and restart the backend.
-Details: [docs/live-scores.md](docs/live-scores.md).
-
-## Checks (same as CI)
-```bash
-.venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .
-.venv/Scripts/mypy app tests
-.venv/Scripts/python -m pytest -q
-```
-
-## API so far
-- `GET /api/v1/health` — process is up
-- `GET /api/v1/health/db` — database reachable (503 otherwise)
-- `GET /api/v1/sources[?kind=sample|historical|live]` — datasets used, with licence & attribution
-- `GET /api/v1/sources/{slug}`
-- `GET /api/v1/cricket/matches` — filters: `match_type`, `gender`, `team_id`, `season`, `date_from`, `date_to`; paginated (`limit` ≤ 100, `offset`)
-- `GET /api/v1/cricket/matches/{id}` — teams, toss, result, squads, data source
-- `GET /api/v1/cricket/matches/{id}/scorecard` — batting & bowling cards derived from ball-by-ball data
-- `GET /api/v1/cricket/teams?gender=&q=`
-- `GET /api/v1/cricket/seasons?match_type=&gender=`
-- `GET /api/v1/cricket/players?q=` — player search
-- `GET /api/v1/cricket/players/{id}` — career batting & bowling per format (filters: `match_type`, `gender`, `season`, `team_id`)
-- `GET /api/v1/cricket/players/{id}/innings` — most recent innings (form)
-- `GET /api/v1/cricket/leaders/batting|bowling` — `sort`, `min_innings`, `limit` + the same filters
-- `GET /api/v1/cricket/teams/{id}/head-to-head?opponent_id=&match_type=`
-- `GET /api/v1/cricket/matches/{id}/progression` — runs & wickets per over (charts)
-- `GET /api/v1/cricket/teams/{id}?match_type=` — results per format, frequent opponents, top players
-- `GET /api/v1/cricket/venues?q=` and `GET /api/v1/cricket/venues/{id}?match_type=` — ground scoring & results
-- Scorecards include `partnerships` and `fall_of_wickets`; leaderboards also accept `venue_id`
-- `GET /api/v1/cricket/predictions/model` — model card: training data, hold-out accuracy, limitations
-- `GET /api/v1/cricket/predictions/first-innings?balls=&runs=&wickets=&recent_runs=&recent_wickets=&gender=`
-- `GET /api/v1/cricket/predictions/chase?target=&runs=&balls=&wickets=&gender=`
-- `GET /api/v1/cricket/matches/{id}/predictions` — over-by-over replay for eligible T20 matches
-
-- `GET /api/v1/football/competitions` — competitions and seasons with match counts and whether each season is complete
-- `GET /api/v1/football/matches` — filters: `competition_id`, `season_id`, `team_id`, `gender`; paginated
-- `GET /api/v1/football/matches/{id}` — result, managers, formations, referee, team stats, timeline (goals, cards, substitutions), lineups with every position change and card
-- `GET /api/v1/football/matches/{id}/shots` — shots with location, xG and freeze frame (shot map, xG timeline)
-- `GET /api/v1/football/matches/{id}/events?type=&team_id=&period=` — every event with all its StatsBomb fields; paginated (event explorer, can be turned off)
-- `GET /api/v1/football/matches/{id}/events/{idx}/360` — StatsBomb 360 frame: visible area and player positions
-- `GET /api/v1/football/teams?gender=&q=` and `GET /api/v1/football/teams/{id}?season_id=` — record, xG for/against, matches, top players
-- `GET /api/v1/football/players?q=` — search by known or full name
-- `GET /api/v1/football/players/{id}` and `/players/{id}/shots` — totals, per-90, by competition, matches; shot map (filters: `competition_id`, `season_id`, `team_id`)
-- `GET /api/v1/football/leaders?sort=&min_minutes=` — goals, assists, xG, per-90 rates… (same filters)
-- `GET /api/v1/football/seasons/{id}` — tournament or league: tables, knockout rounds, top players, whether the season is complete
-- `GET /api/v1/cricket/live?day=yesterday|today|tomorrow` and `GET /api/v1/football/live?day=` — live scores for one UTC day, for MatchIQ's own website only (503 without a key)
-- `POST /api/v1/assistant/chat` — AI assistant; body `{"messages": [{"role": "user", "content": "..."}]}`, answer streamed as server-sent events; `GET /api/v1/assistant/status`
-- Cricket: `match_type=T20I` for T20 internationals (`T20` = all T20s); player profiles include `fielding`; search matches other names
-
-All errors use `application/problem+json` (RFC 7807).
+Details are in [docs/data-sources.md](docs/data-sources.md). MatchIQ is an independent project, not
+affiliated with or endorsed by these providers. Predictions are statistical estimates, not betting advice.

@@ -15,6 +15,7 @@ from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import Session
 
 from app.football.ingest.schema import (
+    Card,
     CompetitionSeason,
     Event,
     Frame360,
@@ -243,6 +244,28 @@ def _clock(mmss: str) -> int:
     return int(minutes) * 60 + int(seconds)
 
 
+def card_clock(card: Card, player_id: int, events: list[Event]) -> str | None:
+    """The card's time, with the minute repaired when StatsBomb's lineup file cut it short.
+
+    From the 100th minute on those files drop a digit ("113:27" becomes "11:27"). The foul the
+    card was given for carries the full minute; without exactly one match, keep the original."""
+    start = PERIOD_CLOCK.get(card.period or 1, PERIOD_CLOCK[4])[0]
+    if card.time is None or (cut := _clock(card.time)) >= start:
+        return card.time
+    tens, second = divmod(cut, 60)
+    minutes = {
+        e.minute
+        for e in events
+        if e.player is not None
+        and e.player.id == player_id
+        and e.period == card.period
+        and e.second == second
+        and e.minute // 10 == tens
+        and e.type.name in ("Foul Committed", "Bad Behaviour")
+    }
+    return f"{minutes.pop()}:{second:02d}" if len(minutes) == 1 else card.time
+
+
 # Scheduled clock (seconds) at which each period starts and ends.
 PERIOD_CLOCK = {
     1: (0, 45 * 60),
@@ -462,7 +485,7 @@ def load_match(
                         "card_type": c.card_type,
                         "reason": c.reason,
                         "period": c.period,
-                        "clock": c.time,
+                        "clock": card_clock(c, p.player_id, events),
                     }
                 )
     if spell_rows:

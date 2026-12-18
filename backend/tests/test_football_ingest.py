@@ -10,8 +10,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.football.ingest import __main__ as cli
-from app.football.ingest.loader import Resolver, get_or_create_source, load_match, minutes_played
-from app.football.ingest.schema import CompetitionSeason, Event, Match, TeamLineup
+from app.football.ingest.loader import (
+    Resolver,
+    card_clock,
+    get_or_create_source,
+    load_match,
+    minutes_played,
+)
+from app.football.ingest.schema import Card, CompetitionSeason, Event, Match, TeamLineup
 from app.football.models import (
     FootballEvent,
     FootballLineupPlayer,
@@ -212,3 +218,22 @@ def test_unknown_season_is_reported(tmp_path: Path) -> None:
     _write_local_copy(tmp_path)
     with pytest.raises(SystemExit, match="not in competitions.json"):
         cli.main(["download", "--dir", str(tmp_path), "--season", "1/2"])
+
+
+def test_card_times_cut_short_by_the_source_are_repaired_from_the_foul() -> None:
+    foul: dict[str, Any] = next(e for e in ff.events() if e.get("player")) | {
+        "type": {"id": 22, "name": "Foul Committed"},
+        "period": 4,
+        "minute": 113,
+        "second": 27,
+    }
+    events = [Event.model_validate(foul)]
+    player = foul["player"]["id"]
+
+    def card(time: str, period: int) -> Card:
+        return Card(card_type="Yellow Card", period=period, time=time)
+
+    assert card_clock(card("11:27", 4), player, events) == "113:27"
+    assert card_clock(card("11:28", 4), player, events) == "11:28"  # no such foul: unchanged
+    assert card_clock(card("11:27", 4), player + 1, events) == "11:27"
+    assert card_clock(card("11:27", 1), player, events) == "11:27"  # a real 11th-minute card
