@@ -81,6 +81,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cricket/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Matches
+         * @description Scores for one UTC day from a live provider, saved and shared between visitors.
+         *
+         *     Kept apart from MatchIQ's statistics. 503 if live scores are not set up or unavailable.
+         */
+        get: operations["live_matches_api_v1_cricket_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cricket/matches": {
         parameters: {
             query?: never;
@@ -435,6 +457,28 @@ export interface paths {
          * @description Over-by-over projected total and chase win probability, replayed for one match.
          */
         get: operations["get_match_predictions_api_v1_cricket_matches__match_id__predictions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/football/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Matches
+         * @description Scores for one UTC day from a live provider, saved and shared between visitors.
+         *
+         *     Kept apart from MatchIQ's statistics. 503 if live scores are not set up or unavailable.
+         */
+        get: operations["live_matches_api_v1_football_live_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1570,6 +1614,114 @@ export interface components {
             /** Cards */
             cards: components["schemas"]["CardRead"][];
         };
+        /** LiveCricketBoard */
+        LiveCricketBoard: {
+            day: components["schemas"]["LiveDay"];
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Notice */
+            notice: string | null;
+            source: components["schemas"]["SourceRef"];
+            /** Matches */
+            matches: components["schemas"]["LiveCricketMatch"][];
+        };
+        /** LiveCricketMatch */
+        LiveCricketMatch: {
+            /** Id */
+            id: string;
+            /** Competition */
+            competition: string;
+            /** Format */
+            format: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** Venue */
+            venue: string | null;
+            phase: components["schemas"]["LivePhase"];
+            /** Status */
+            status: string;
+            /** Report */
+            report: string | null;
+            home: components["schemas"]["LiveCricketSide"];
+            away: components["schemas"]["LiveCricketSide"];
+        };
+        /** LiveCricketSide */
+        LiveCricketSide: {
+            /** Name */
+            name: string;
+            /** Score */
+            score: string | null;
+            /** Overs */
+            overs: string | null;
+            /** Target */
+            target: number | null;
+        };
+        /**
+         * LiveDay
+         * @enum {string}
+         */
+        LiveDay: "yesterday" | "today" | "tomorrow";
+        /** LiveFootballBoard */
+        LiveFootballBoard: {
+            day: components["schemas"]["LiveDay"];
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Notice */
+            notice: string | null;
+            source: components["schemas"]["SourceRef"];
+            /** Matches */
+            matches: components["schemas"]["LiveFootballMatch"][];
+        };
+        /** LiveFootballMatch */
+        LiveFootballMatch: {
+            /** Id */
+            id: string;
+            /** Country */
+            country: string | null;
+            /** Competition */
+            competition: string;
+            /** Round */
+            round: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            phase: components["schemas"]["LivePhase"];
+            /** Status */
+            status: string;
+            /** Minute */
+            minute: number | null;
+            home: components["schemas"]["LiveFootballSide"];
+            away: components["schemas"]["LiveFootballSide"];
+        };
+        /** LiveFootballSide */
+        LiveFootballSide: {
+            /** Name */
+            name: string;
+            /** Goals */
+            goals: number | null;
+            /** Penalties */
+            penalties: number | null;
+        };
+        /**
+         * LivePhase
+         * @enum {string}
+         */
+        LivePhase: "live" | "upcoming" | "finished" | "other";
         /** ManagerRead */
         ManagerRead: {
             /** Id */
@@ -2646,6 +2798,44 @@ export interface operations {
             };
         };
     };
+    live_matches_api_v1_cricket_live_get: {
+        parameters: {
+            query?: {
+                day?: components["schemas"]["LiveDay"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveCricketBoard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_matches_api_v1_cricket_matches_get: {
         parameters: {
             query?: {
@@ -3297,6 +3487,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    live_matches_api_v1_football_live_get: {
+        parameters: {
+            query?: {
+                day?: components["schemas"]["LiveDay"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveFootballBoard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

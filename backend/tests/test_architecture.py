@@ -47,3 +47,8 @@ def test_assistant_tools_stay_within_their_sport() -> None:
 
     assert not any(m.startswith("app.football") for m in tool_imports("cricket_tools.py"))
     assert not any(m.startswith("app.cricket") for m in tool_imports("football_tools.py"))
+
+
+def test_live_client_does_not_import_a_sport() -> None:
+    bad = ("app.football", "app.cricket", "app.assistant")
+    assert not any(m.startswith(bad) for m in _imports("live"))

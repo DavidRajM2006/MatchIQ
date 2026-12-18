@@ -14,6 +14,8 @@ import type {
   MatchShots,
   SeasonOverview,
   ShotEntry,
+  LiveFootballBoard,
+  LiveDay,
 } from './types'
 
 export interface FootballMatchFilters {
@@ -138,5 +140,15 @@ export function useFootball360(matchId: number, idx: number | undefined) {
     queryFn: ({ signal }) => apiGet<Frame360>(`/football/matches/${matchId}/events/${idx}/360`, {}, signal),
     enabled: idx !== undefined,
     staleTime: Infinity, // frames never change
+  })
+}
+
+/** Asks MatchIQ's own server every minute; the server decides when to ask the provider. */
+export function useLiveFootball(day: LiveDay) {
+  return useQuery({
+    queryKey: ['football', 'live', day],
+    queryFn: ({ signal }) => apiGet<LiveFootballBoard>('/football/live', { day }, signal),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   })
 }

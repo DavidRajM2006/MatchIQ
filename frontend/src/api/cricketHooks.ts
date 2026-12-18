@@ -22,6 +22,8 @@ import type {
   TeamProfile,
   VenueListItem,
   VenueProfile,
+  LiveCricketBoard,
+  LiveDay,
 } from './types'
 
 export interface MatchFilters {
@@ -233,5 +235,15 @@ export function useMatchPredictions(id: number) {
   return useQuery({
     queryKey: ['cricket', 'match-predictions', id],
     queryFn: ({ signal }) => apiGet<MatchPredictions>(`/cricket/matches/${id}/predictions`, {}, signal),
+  })
+}
+
+/** Asks MatchIQ's own server every minute; the server decides when to ask the provider. */
+export function useLiveCricket(day: LiveDay) {
+  return useQuery({
+    queryKey: ['cricket', 'live', day],
+    queryFn: ({ signal }) => apiGet<LiveCricketBoard>('/cricket/live', { day }, signal),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   })
 }

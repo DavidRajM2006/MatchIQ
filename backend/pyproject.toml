@@ -13,12 +13,12 @@ dependencies = [
     "scikit-learn>=1.6",
     "alembic>=1.14",
     "anthropic>=2.22",
+    "httpx2>=2.18",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3",
-    "httpx2",
     "ruff>=0.8",
     "mypy>=1.13",
     "pandas-stubs",

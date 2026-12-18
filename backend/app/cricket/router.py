@@ -9,6 +9,7 @@ from app.core.errors import AppError
 from app.core.pagination import Page, PageParams, page_params
 from app.cricket import analytics, predictions, service
 from app.cricket import repository as repo
+from app.cricket.live import LiveCricketBoard, live_board
 from app.cricket.ml import features
 from app.cricket.schemas import (
     BattingLeader,
@@ -31,10 +32,25 @@ from app.cricket.schemas import (
     VenueProfile,
 )
 from app.cricket.stats import StatsFilters
+from app.live.client import LiveClient, get_live_client
+from app.live.schemas import LiveDay
 
 router = APIRouter(prefix="/cricket", tags=["cricket"])
 
 MatchId = Path(ge=1, le=2**31 - 1)
+
+
+@router.get("/live", response_model=LiveCricketBoard, responses={503: {}})
+def live_matches(
+    day: LiveDay = LiveDay.TODAY,
+    db: Session = Depends(get_db),
+    client: LiveClient | None = Depends(get_live_client),
+) -> LiveCricketBoard:
+    """Scores for one UTC day from a live provider, saved and shared between visitors.
+
+    Kept apart from MatchIQ's statistics. 503 if live scores are not set up or unavailable.
+    """
+    return live_board(db, client, day)
 
 
 @router.get("/matches", response_model=Page[MatchSummary])

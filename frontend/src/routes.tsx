@@ -5,6 +5,7 @@ import { Layout } from './components/Layout'
 import { ComparePage } from './features/cricket/ComparePage'
 import { CricketLayout } from './features/cricket/CricketLayout'
 import { HeadToHeadPage } from './features/cricket/HeadToHeadPage'
+import { CricketLivePage } from './features/cricket/CricketLivePage'
 import { LeadersPage } from './features/cricket/LeadersPage'
 import { MatchListPage } from './features/cricket/MatchListPage'
 import { TeamPage } from './features/cricket/TeamPage'
@@ -13,6 +14,7 @@ import { VenuePage } from './features/cricket/VenuePage'
 import { FootballLayout } from './features/football/FootballLayout'
 import { FootballComparePage } from './features/football/FootballComparePage'
 import { FootballLeadersPage } from './features/football/FootballLeadersPage'
+import { FootballLivePage } from './features/football/FootballLivePage'
 import { FootballMatchListPage } from './features/football/FootballMatchListPage'
 import { FootballTeamPage } from './features/football/FootballTeamPage'
 import { SeasonPage } from './features/football/SeasonPage'
@@ -30,6 +32,7 @@ export const routes: RouteObject[] = [
         element: <CricketLayout />,
         children: [
           { index: true, element: <MatchListPage /> },
+          { path: 'live', element: <CricketLivePage /> },
           // Pages with charts are code-split: the charting library loads only when needed.
           {
             path: 'matches/:matchId',
@@ -57,6 +60,7 @@ export const routes: RouteObject[] = [
         element: <FootballLayout />,
         children: [
           { index: true, element: <FootballMatchListPage /> },
+          { path: 'live', element: <FootballLivePage /> },
           {
             path: 'matches/:matchId',
             lazy: () => import('./features/football/FootballMatchPage').then((m) => ({ Component: m.FootballMatchPage })),

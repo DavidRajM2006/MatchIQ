@@ -16,7 +16,7 @@
 | Cricket | Cricsheet ball-by-ball data | historical | M2 |
 | Football | StatsBomb Open Data | historical | M4 (imported, see below) |
 | Football | football-data.co.uk results CSVs | historical | M4 (optional) |
-| Both | A free-tier live API (TBD) behind an adapter | live | M8 |
+| Both | Highlightly (free Basic plan) | live | M8 (in use, see below) |
 
 Licence details, exact attribution wording and version/date of each download will be
 recorded here when the source is actually imported.
@@ -82,3 +82,19 @@ recorded here when the source is actually imported.
   events (own goals credited to the benefiting team, shoot-out kicks separate) and must equal
   the official score, otherwise the match is rejected. Re-import skips matches whose
   `last_updated` is unchanged.
+
+## Highlightly (live scores, both sports, since M8)
+- Source: https://highlightly.net, free Basic plan: 100 requests per day for each sport, one API key.
+- Terms: https://highlightly.net/terms/ ("last updated November 3, 2026", read 2026-12-18). We may
+  store the data and display it to users of our own application. We may **not** resell it or supply
+  it to others, including through our own API, exports or downloads, or use it for gambling.
+- What that means for MatchIQ: `/cricket/live` and `/football/live` exist for MatchIQ's own website
+  only. On a local machine nobody else can reach them. **Before a public deployment (M9)** decide how
+  to stop other programs using them, or leave the key out, which switches live scores off.
+- Attribution: none is prescribed; we credit Highlightly on each live page.
+- Not mixed with statistics: responses are kept only in `live_page` (deleted after 3 days) and never
+  reach the player, team or match tables, the prediction models or the AI assistant.
+- Wording: the provider files all first-class cricket as "TEST" and all one-day cricket as "ODI", so
+  we show "Multi-day" and "One-day" instead of implying an international.
+- "No live coverage" means the provider may not be updating that match; we show it under "Other".
+- Days are UTC days. How often scores update: [live-scores.md](live-scores.md).

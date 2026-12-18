@@ -16,6 +16,9 @@ export function FootballLayout() {
           <NavLink to="/football" end className={tabClass}>
             Matches
           </NavLink>
+          <NavLink to="/football/live" className={tabClass}>
+            Live
+          </NavLink>
           <NavLink to="/football/tournaments" className={tabClass}>
             Tournaments
           </NavLink>

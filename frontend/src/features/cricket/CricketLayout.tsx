@@ -18,6 +18,9 @@ export function CricketLayout() {
           <NavLink to="/cricket" end className={tabClass}>
             Matches
           </NavLink>
+          <NavLink to="/cricket/live" className={tabClass}>
+            Live
+          </NavLink>
           <NavLink to="/cricket/leaders" className={tabClass}>
             Leaderboards
           </NavLink>

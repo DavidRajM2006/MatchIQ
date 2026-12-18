@@ -7,6 +7,7 @@ ML-based statistical estimates and an AI analytics assistant.
 - Decisions: [docs/adr/](docs/adr/)
 - Data sources & policy: [docs/data-sources.md](docs/data-sources.md)
 - How cricket statistics are calculated: [docs/cricket-statistics.md](docs/cricket-statistics.md)
+- Live scores (setup, update frequency, limits): [docs/live-scores.md](docs/live-scores.md)
 - T20 prediction models (method, accuracy, limits): [docs/cricket-predictions.md](docs/cricket-predictions.md)
 
 ## Status
@@ -23,6 +24,7 @@ ML-based statistical estimates and an AI analytics assistant.
 | M4b Football players, leaderboards, comparison, teams, tournaments; cricket names, T20I & fielding | done |
 | M7 AI assistant ("Ask MatchIQ", Claude API with read-only statistics tools) | done |
 | M4c Football: every StatsBomb detail (all events, managers, formations, 360), all 80 seasons, league tables | done |
+| M8 Live scores for both sports (Highlightly, kept apart from the statistics) | done |
 
 ## Quick start (after the one-time setup below)
 Open Docker Desktop, then double-click `start.cmd` in the repo folder (or run `.\start.cmd` in a terminal).
@@ -97,6 +99,10 @@ The "Ask AI" page needs a Claude API account (Claude Console, separate from clau
 Sign in on this computer with `ant auth login`, or put `ANTHROPIC_API_KEY=...` in
 `backend/.env`, then restart the backend. Limits, costs and privacy: [docs/assistant.md](docs/assistant.md).
 
+## Live scores (optional)
+Put a free Highlightly key in `backend/.env` as `HIGHLIGHTLY_API_KEY=...` and restart the backend.
+Details: [docs/live-scores.md](docs/live-scores.md).
+
 ## Checks (same as CI)
 ```bash
 .venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .
@@ -139,6 +145,7 @@ Sign in on this computer with `ant auth login`, or put `ANTHROPIC_API_KEY=...` i
 - `GET /api/v1/football/players/{id}` and `/players/{id}/shots` — totals, per-90, by competition, matches; shot map (filters: `competition_id`, `season_id`, `team_id`)
 - `GET /api/v1/football/leaders?sort=&min_minutes=` — goals, assists, xG, per-90 rates… (same filters)
 - `GET /api/v1/football/seasons/{id}` — tournament or league: tables, knockout rounds, top players, whether the season is complete
+- `GET /api/v1/cricket/live?day=yesterday|today|tomorrow` and `GET /api/v1/football/live?day=` — live scores for one UTC day, for MatchIQ's own website only (503 without a key)
 - `POST /api/v1/assistant/chat` — AI assistant; body `{"messages": [{"role": "user", "content": "..."}]}`, answer streamed as server-sent events; `GET /api/v1/assistant/status`
 - Cricket: `match_type=T20I` for T20 internationals (`T20` = all T20s); player profiles include `fielding`; search matches other names
 

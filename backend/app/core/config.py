@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     assistant_max_steps: int = Field(8, ge=1, le=20)  # Claude calls per question
     assistant_requests_per_hour: int = Field(30, ge=1)  # per visitor (IP address)
 
+    # Live scores (Highlightly). No key: the live pages say they are not set up.
+    highlightly_api_key: SecretStr | None = None
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

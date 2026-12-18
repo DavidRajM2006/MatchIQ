@@ -8,6 +8,7 @@ from app.core.db import get_db
 from app.core.errors import AppError
 from app.core.pagination import Page, PageParams, page_params
 from app.football import analytics, service
+from app.football.live import LiveFootballBoard, live_board
 from app.football.schemas import (
     CompetitionRead,
     EventPage,
@@ -22,6 +23,8 @@ from app.football.schemas import (
     SeasonOverview,
     ShotEntry,
 )
+from app.live.client import LiveClient, get_live_client
+from app.live.schemas import LiveDay
 from app.shared.schemas import TeamRead
 
 router = APIRouter(prefix="/football", tags=["football"])
@@ -53,6 +56,19 @@ def player_filters(
     return analytics.PlayerFilters(
         competition_id=competition_id, season_id=season_id, team_id=team_id, gender=gender
     )
+
+
+@router.get("/live", response_model=LiveFootballBoard, responses={503: {}})
+def live_matches(
+    day: LiveDay = LiveDay.TODAY,
+    db: Session = Depends(get_db),
+    client: LiveClient | None = Depends(get_live_client),
+) -> LiveFootballBoard:
+    """Scores for one UTC day from a live provider, saved and shared between visitors.
+
+    Kept apart from MatchIQ's statistics. 503 if live scores are not set up or unavailable.
+    """
+    return live_board(db, client, day)
 
 
 @router.get("/competitions", response_model=list[CompetitionRead])
